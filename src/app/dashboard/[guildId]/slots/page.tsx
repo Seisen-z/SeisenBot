@@ -13,9 +13,10 @@ type SlotsConfig = {
   daily_rolls: number;
   messages_per_roll: number;
   jackpot_chance: number;
-  reroll_chance: number;
+  key_chance: number;
   pity: number;
   key_days: number;
+  jackpot_days: number;
   max_keys_per_week: number;
   bonus_rolls_on_cap: number;
   log_channel_id: string | null;
@@ -31,9 +32,11 @@ type SlotsStats = {
   top: { user_id: string; keys_won: number; total_spins: number; pity: number; pending_prize: number }[];
 };
 
+const dayLabel = (d: number) => (d === 7 ? "1 week" : d % 7 === 0 && d > 7 ? `${d / 7} weeks` : `${d} days`);
+
 const DEFAULTS: SlotsConfig = {
-  enabled: true, daily_rolls: 1, messages_per_roll: 100, jackpot_chance: 0.002, reroll_chance: 0.02,
-  pity: 400, key_days: 2, max_keys_per_week: 1, bonus_rolls_on_cap: 5, log_channel_id: null,
+  enabled: true, daily_rolls: 1, messages_per_roll: 100, jackpot_chance: 0.002, key_chance: 0.03,
+  pity: 400, key_days: 2, jackpot_days: 7, max_keys_per_week: 1, bonus_rolls_on_cap: 5, log_channel_id: null,
   allowed_channel_ids: [], allowed_role_ids: [],
 };
 
@@ -86,10 +89,11 @@ export default function SlotsPage({ params }: { params: Promise<{ guildId: strin
         icon={DicesIcon}
         active={config.enabled}
         title="777 Key Machine"
-        description={`Members open their own /slots panel and spin. A 777 wins +${config.key_days} days: extend one of their keys or take a new one.`}
+        description={`Members open their own /slots panel and spin. 777 wins ${dayLabel(config.jackpot_days)} and 🔑🔑🔑 wins ${dayLabel(config.key_days)} of premium. Winners extend one of their keys or take a new one.`}
         onToggle={(v) => set({ enabled: v })}
       >
-        <Readout label="777 odds" value={`${pct}%`} />
+        <Readout label={`777 · ${dayLabel(config.jackpot_days)}`} value={`${pct}%`} />
+        <Readout label={`Key · ${dayLabel(config.key_days)}`} value={`${(config.key_chance * 100).toFixed(1)}%`} />
         <Readout label="Where" value={where} />
         <Readout label="Who" value={who} />
       </StatusBanner>
@@ -110,12 +114,20 @@ export default function SlotsPage({ params }: { params: Promise<{ guildId: strin
             <RangeField label="Messages per extra roll" hint="0 turns message rolls off" min={0} max={1000} step={10} value={config.messages_per_roll} onChange={(v) => set({ messages_per_roll: v })} />
           </div>
         </SettingCard>
-        <SettingCard icon={SlidersHorizontalIcon} title="Prize & odds" description="Keep the 777 chance low to control how many keys you give away.">
+        <SettingCard icon={SlidersHorizontalIcon} title="Prizes & odds" description="Two prizes. Both are premium keys: the winner extends one of theirs or takes a new one.">
           <div className="space-y-6">
-            <RangeField label="777 chance" min={0.1} max={5} step={0.1} unit="%" value={Number((config.jackpot_chance * 100).toFixed(1))} onChange={(v) => set({ jackpot_chance: v / 100 })} />
-            <RangeField label="Guaranteed after" hint="Spins without a win before the next one is guaranteed (0 = off)" min={0} max={1000} step={10} value={config.pity} onChange={(v) => set({ pity: v })} unit="spins" />
-            <RangeField label="Prize" min={1} max={30} value={config.key_days} onChange={(v) => set({ key_days: v })} unit="days" />
-            <RangeField label="Max wins per member per week" hint="0 = unlimited. Extra wins give bonus rolls instead." min={0} max={10} value={config.max_keys_per_week} onChange={(v) => set({ max_keys_per_week: v })} />
+            <div className="space-y-5 rounded-xl bg-white/[0.04] p-4">
+              <p className="text-sm font-semibold text-white">7️⃣7️⃣7️⃣ Jackpot</p>
+              <RangeField label="Chance" min={0.1} max={5} step={0.1} unit="%" value={Number((config.jackpot_chance * 100).toFixed(1))} onChange={(v) => set({ jackpot_chance: v / 100 })} />
+              <RangeField label="Prize" min={1} max={60} value={config.jackpot_days} onChange={(v) => set({ jackpot_days: v })} unit="days" />
+              <RangeField label="Guaranteed after" hint="Spins without a jackpot before the next is guaranteed (0 = off)" min={0} max={1000} step={10} value={config.pity} onChange={(v) => set({ pity: v })} unit="spins" />
+              <RangeField label="Max jackpots per member per week" hint="0 = unlimited. Extra wins give bonus rolls instead." min={0} max={10} value={config.max_keys_per_week} onChange={(v) => set({ max_keys_per_week: v })} />
+            </div>
+            <div className="space-y-5 rounded-xl bg-white/[0.04] p-4">
+              <p className="text-sm font-semibold text-white">🔑🔑🔑 Key</p>
+              <RangeField label="Chance" min={0.1} max={20} step={0.1} unit="%" value={Number((config.key_chance * 100).toFixed(1))} onChange={(v) => set({ key_chance: v / 100 })} />
+              <RangeField label="Prize" min={1} max={30} value={config.key_days} onChange={(v) => set({ key_days: v })} unit="days" />
+            </div>
           </div>
         </SettingCard>
       </div>

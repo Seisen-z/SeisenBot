@@ -5,7 +5,7 @@ import {
   MessageSquareReply, Bot, Megaphone, RotateCw, Pin, PenLine, FileJson2Icon,
   TrendingUp, Zap, Gift, Rocket, ShieldCheck, Smile, Bell, Gamepad2, Store,
   UserCheck, UserPlus, Users, Tags, Ticket, Key, Heart, Handshake,
-  ClipboardListIcon, BarChart3, Settings2,
+  ClipboardListIcon, BarChart3, Settings2, Dices,
 } from "lucide-react";
 
 export type Feature = {
@@ -45,6 +45,7 @@ export const FEATURES: Feature[] = [
   { slug: "giveaways", name: "Giveaways", description: "Run giveaways with winners", category: "grow", icon: Gift },
   { slug: "boost", name: "Boost Rewards", description: "Thank server boosters", category: "grow", icon: Rocket },
   { slug: "vouch", name: "Vouch System", description: "Member vouches and reputation", category: "grow", icon: ShieldCheck },
+  { slug: "slots", name: "777 Key Machine", description: "Slot game where members win key days", category: "grow", icon: Dices },
   { slug: "fun-commands", name: "Fun Commands", description: "Games and fun slash commands", category: "grow", icon: Smile },
   { slug: "social", name: "Social Notifications", description: "Post when creators go live or upload", category: "grow", icon: Bell },
   { slug: "roblox", name: "Roblox Monitor", description: "Track Roblox games", category: "grow", icon: Gamepad2 },
@@ -84,7 +85,7 @@ export const HUBS: Hub[] = [
   { id: "moderation", label: "Moderation", description: "Filters, spam control, protection and the audit log.", icon: ShieldIcon,
     tabs: ["automod", "anti-spam", "ping-protection", "trap-channels", "channel-access", "audit-logs"] },
   { id: "community", label: "Community", description: "Levels, rewards, giveaways, boosts, vouches and polls.", icon: TrendingUpIcon,
-    tabs: ["leveling", "activity-rewards", "giveaways", "boost", "vouch", "polls", "fun-commands"] },
+    tabs: ["leveling", "activity-rewards", "giveaways", "boost", "vouch", "polls", "slots", "fun-commands"] },
   { id: "members", label: "Members", description: "Onboarding, reaction roles and live counters.", icon: UsersRoundIcon,
     tabs: ["onboarding", "reaction-roles", "member-counter", "role-counters"] },
   { id: "support", label: "Support & store", description: "Tickets, key panels, applications, donations and trading.", icon: LifeBuoyIcon,

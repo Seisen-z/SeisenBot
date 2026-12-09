@@ -17,6 +17,7 @@ import ActivityRewards from "@/app/dashboard/[guildId]/activity-rewards/page";
 import Giveaways from "@/app/dashboard/[guildId]/giveaways/page";
 import Boost from "@/app/dashboard/[guildId]/boost/page";
 import Vouch from "@/app/dashboard/[guildId]/vouch/page";
+import Slots from "@/app/dashboard/[guildId]/slots/page";
 import Polls from "@/app/dashboard/[guildId]/polls/page";
 import FunCommands from "@/app/dashboard/[guildId]/fun-commands/page";
 import Onboarding from "@/app/dashboard/[guildId]/onboarding/page";
@@ -42,7 +43,7 @@ export const HUB_PAGES: Record<string, P> = {
   automod: Automod, "anti-spam": AntiSpam, "ping-protection": PingProtection, "trap-channels": TrapChannels,
   "channel-access": ChannelAccess, "audit-logs": AuditLogs,
   leveling: Leveling, "activity-rewards": ActivityRewards, giveaways: Giveaways, boost: Boost, vouch: Vouch,
-  polls: Polls, "fun-commands": FunCommands,
+  polls: Polls, slots: Slots, "fun-commands": FunCommands,
   onboarding: Onboarding, "reaction-roles": ReactionRoles, "member-counter": MemberCounter, "role-counters": RoleCounters,
   tickets: Tickets, "key-panels": KeyPanels, applications: Applications, donations: Donations, trading: Trading,
   robloxstore: RobloxStore,

@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useMemo, useState, use } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { fetchApi } from "@/lib/api";
 import { toDashboardErrorState, type DashboardErrorState } from "@/lib/dashboard-errors";
 import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleMultiSelect, RoleSelect } from "@/components/ui/discord-selects";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, SettingCard, SwitchRow, OptionTiles, UnderlineTabs, SaveBar } from "@/components/ui/kit";
 import { DashboardErrorBanner } from "@/components/ui/dashboard-error-banner";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
 import {
@@ -21,7 +20,7 @@ import {
   normalizeWelcomeGroups,
   normalizeWelcomeMessages,
 } from "@/components/ui/welcome-config-builder";
-import { UserCheckIcon } from "lucide-react";
+import { UserCheckIcon, MessageSquareIcon, TagIcon, ShieldCheckIcon, GavelIcon, LogOutIcon, BanIcon, FlaskConicalIcon } from "lucide-react";
 
 interface OnboardingConfig {
   enabled: boolean;
@@ -342,92 +341,58 @@ export default function OnboardingPage({ params }: { params: Promise<{ guildId: 
     setConfig((prev) => ({ ...prev, [key]: value }));
   };
 
+  const [tab, setTab] = useState<"roles" | "welcome" | "guard">("welcome");
+
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
-        icon={UserCheckIcon}
-        title="Onboarding and Join Guard"
-        subtitle="Control how new members enter your server: welcome messaging, role assignment, and anti-alt checks."
-        stats={[
-          { label: "System", value: config.enabled ? "Enabled" : "Disabled" },
-          { label: "Auto Roles", value: config.auto_role_ids.length },
-          { label: "Join Guard", value: config.join_guard_enabled ? "Armed" : "Off" },
-        ]}
-        actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            {lastLoadedAt && (
-              <span className="text-xs text-discord-text-muted">
-                Loaded {new Date().getTime() - lastLoadedAt.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            {saveSummary && (
-              <span className={`text-xs ${saveSummary.type === "error" ? "text-red-300" : "text-green-300"}`}>
-                {saveSummary.text}
-              </span>
-            )}
-            {hasUnsavedChanges && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setConfig(lastPersistedConfig);
-                  setSaveSummary({ type: "success", text: "Reverted to last saved settings." });
-                }}
-              >
-                Reset to Last Saved
-              </Button>
-            )}
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
-            </Button>
-          </div>
-        }
-      />
+    <div className="flex flex-col gap-6 pb-28">
       {loadError && (
-        <DashboardErrorBanner
-          message={loadError.message}
-          onRetry={loadConfig}
-          actionLabel={loadError.needsRelogin ? "Login" : undefined}
-          actionHref={loadError.needsRelogin ? "/login" : undefined}
-        />
+        <DashboardErrorBanner message={loadError.message} onRetry={loadConfig} actionLabel={loadError.needsRelogin ? "Login" : undefined} actionHref={loadError.needsRelogin ? "/login" : undefined} />
       )}
 
-      <div className="rounded-xl border border-[#1E1F22] bg-[#1f2024] p-6">
-        <label className="mb-4 flex items-center gap-2 text-sm text-discord-text-muted">
-          <input
-            type="checkbox"
-            checked={config.enabled}
-            onChange={(e) => updateConfig("enabled", e.target.checked)}
-            className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-white"
-          />
-          Enable Onboarding System
-        </label>
+      <StatusBanner
+        icon={UserCheckIcon}
+        active={config.enabled}
+        title="Onboarding"
+        description="Welcome new members, give them roles, and screen out throwaway accounts."
+        onToggle={(v) => updateConfig("enabled", v)}
+      >
+        <Readout label="Auto roles" value={config.auto_role_ids.length + (config.verified_role_id ? 1 : 0)} />
+        <Readout label="Welcome" value={config.welcome_enabled ? "On" : "Off"} />
+        <Readout label="Join guard" value={config.join_guard_enabled ? "Armed" : "Off"} />
+        <Readout label="Unsaved" value={hasUnsavedChanges ? "Yes" : "No"} />
+      </StatusBanner>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Member Role</label>
-            <RoleSelect
-              guildId={guildId}
-              value={config.verified_role_id}
-              onChange={(id) => updateConfig("verified_role_id", id)}
-              placeholder="Role granted on join"
-            />
-          </div>
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Auto Roles</label>
-            <RoleMultiSelect
-              guildId={guildId}
-              value={config.auto_role_ids}
-              onChange={(ids) => updateConfig("auto_role_ids", ids)}
-            />
-          </div>
-        </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <UnderlineTabs
+          className="min-w-[280px] flex-1"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: "welcome", label: "Welcome messages", icon: MessageSquareIcon },
+            { value: "roles", label: "Roles", icon: TagIcon },
+            { value: "guard", label: "Join guard", icon: ShieldCheckIcon },
+          ]}
+        />
+        {hasUnsavedChanges && (
+          <Button variant="outline" size="sm" className="mb-2 rounded-full" onClick={() => { setConfig(lastPersistedConfig); setSaveSummary({ type: "success", text: "Reverted to last saved settings." }); }}>
+            Reset to last saved
+          </Button>
+        )}
       </div>
+      {saveSummary && saveSummary.type === "error" && <p className="text-sm text-rose-300">{saveSummary.text}</p>}
 
+      {tab === "roles" && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <SettingCard icon={TagIcon} title="Member role" description="Given to everyone as they join.">
+            <RoleSelect guildId={guildId} value={config.verified_role_id} onChange={(id) => updateConfig("verified_role_id", id)} placeholder="Role granted on join" />
+          </SettingCard>
+          <SettingCard icon={TagIcon} title="Auto roles" description="Extra roles added automatically.">
+            <RoleMultiSelect guildId={guildId} value={config.auto_role_ids} onChange={(ids) => updateConfig("auto_role_ids", ids)} />
+          </SettingCard>
+        </div>
+      )}
+
+      {tab === "welcome" && (
       <WelcomeConfigBuilder
         guildId={guildId}
         welcomeEnabled={config.welcome_enabled}
@@ -443,72 +408,45 @@ export default function OnboardingPage({ params }: { params: Promise<{ guildId: 
         onMessagesChange={(value) => updateConfig("welcome_messages", value)}
         onDynamicImagesChange={(value) => updateConfig("welcome_dynamic_images", value)}
       />
+      )}
 
-      <div className="rounded-xl border border-[#1E1F22] bg-[#1f2024] p-6 space-y-4">
-        <h2 className="text-lg font-bold text-white">Join Guard (Anti-Alt Basics)</h2>
-        <p className="text-sm text-discord-text-muted">
-          This can block very new accounts and users with default avatars. VPN/IP checks are not available through Discord bot APIs.
-        </p>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              checked={config.join_guard_enabled}
-              onChange={(e) => updateConfig("join_guard_enabled", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-white"
-            />
-            Enable Join Guard
-          </label>
-
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              checked={config.block_default_avatar}
-              onChange={(e) => updateConfig("block_default_avatar", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-white"
-            />
-            Block accounts without a custom avatar
-          </label>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Minimum Account Age (days)</label>
-            <Input
-              type="number"
-              min={0}
-              value={config.min_account_age_days}
-              onChange={(e) => updateConfig("min_account_age_days", Math.max(0, Number(e.target.value || 0)))}
-            />
+      {tab === "guard" && (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          <div className="space-y-6 xl:col-span-7">
+            <SettingCard icon={ShieldCheckIcon} title="Join guard" description="Blocks very new accounts and default avatars. VPN/IP checks aren't available through Discord's bot API.">
+              <div className="space-y-3">
+                <SwitchRow title="Enable join guard" description="Check every new member against the rules below" checked={config.join_guard_enabled} onChange={(v) => updateConfig("join_guard_enabled", v)} />
+                <SwitchRow title="Block default avatars" description="Reject accounts without a custom avatar" checked={config.block_default_avatar} onChange={(v) => updateConfig("block_default_avatar", v)} />
+              </div>
+            </SettingCard>
+            <SettingCard icon={GavelIcon} title="What happens" description="Applied when a member fails the checks.">
+              <div className="space-y-5">
+                <OptionTiles<"kick" | "ban">
+                  columns={2}
+                  value={config.join_guard_action}
+                  onChange={(v) => updateConfig("join_guard_action", v)}
+                  options={[
+                    { value: "kick", label: "Kick", description: "They can rejoin later", icon: LogOutIcon, tone: "warning" },
+                    { value: "ban", label: "Ban", description: "Permanent removal", icon: BanIcon, tone: "danger" },
+                  ]}
+                />
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white">Minimum account age (days)</label>
+                    <Input type="number" min={0} value={config.min_account_age_days} onChange={(e) => updateConfig("min_account_age_days", Math.max(0, Number(e.target.value || 0)))} />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white">Log channel <span className="font-normal text-muted-foreground">(optional)</span></label>
+                    <ChannelSelect guildId={guildId} value={config.join_guard_log_channel_id} onChange={(id) => updateConfig("join_guard_log_channel_id", id)} placeholder="Select log channel..." />
+                  </div>
+                </div>
+              </div>
+            </SettingCard>
           </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Action</label>
-            <select
-              value={config.join_guard_action}
-              onChange={(e) => updateConfig("join_guard_action", e.target.value as "kick" | "ban")}
-              className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-discord-text"
-            >
-              <option value="kick">Kick</option>
-              <option value="ban">Ban</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Join Guard Log Channel (optional)</label>
-            <ChannelSelect
-              guildId={guildId}
-              value={config.join_guard_log_channel_id}
-              onChange={(id) => updateConfig("join_guard_log_channel_id", id)}
-              placeholder="Select log channel..."
-            />
-          </div>
-        </div>
-
-        <div className="mt-4 pt-4 border-t border-[#1E1F22]">
-          <Button
-            variant="secondary"
+          <div className="xl:col-span-5">
+            <SettingCard icon={FlaskConicalIcon} title="Test it" description="Sends you the DM and log embed an offender would get. You won't be kicked or banned.">
+              <Button
+            variant="outline" className="rounded-full"
             onClick={async () => {
               try {
                 const meRes = await fetch("/api/auth/me");
@@ -530,11 +468,12 @@ export default function OnboardingPage({ params }: { params: Promise<{ guildId: 
           >
             Test Join Guard DM & Log Format
           </Button>
-          <p className="mt-2 text-xs text-discord-text-muted">
-            Simulates a blocker event so you can view the PM an offender would receive, and the embed to the log channel. You will not actually be kicked or banned.
-          </p>
+            </SettingCard>
+          </div>
         </div>
-      </div>
+      )}
+
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} />
     </div>
   );
 }

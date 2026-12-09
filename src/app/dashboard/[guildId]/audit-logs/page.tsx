@@ -5,7 +5,7 @@ import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { PageTitle, Segmented } from "@/components/ui/kit";
 import {
   ShieldAlertIcon,
   SearchIcon,
@@ -86,179 +86,157 @@ export default function AuditLogsPage({ params }: { params: Promise<{ guildId: s
     switch (category) {
       case "Announcements":
         return (
-          <span className="flex items-center gap-1 text-[11px] font-semibold text-purple-400 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-full">
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-purple-400 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-md">
             <MegaphoneIcon className="w-3 h-3" /> Announcements
           </span>
         );
       case "Auto-Post":
         return (
-          <span className="flex items-center gap-1 text-[11px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-full">
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-md">
             <RotateCwIcon className="w-3 h-3" /> Auto-Post
           </span>
         );
       case "Moderation":
         return (
-          <span className="flex items-center gap-1 text-[11px] font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded-full">
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded-md">
             <ShieldCheckIcon className="w-3 h-3" /> Moderation
           </span>
         );
       case "Settings":
         return (
-          <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">
             <SettingsIcon className="w-3 h-3" /> Settings
           </span>
         );
       default:
         return (
-          <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-300 bg-slate-500/10 border border-slate-500/20 px-2 py-0.5 rounded-full">
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-foreground/85 bg-slate-500/10 border border-slate-500/20 px-2 py-0.5 rounded-md">
             <BotIcon className="w-3 h-3" /> {category}
           </span>
         );
     }
   };
 
+  const catMeta: Record<string, { icon: any; tone: string }> = {
+    Announcements: { icon: MegaphoneIcon, tone: "bg-violet-500/15 text-violet-300" },
+    "Auto-Post": { icon: RotateCwIcon, tone: "bg-sky-500/15 text-sky-300" },
+    Moderation: { icon: ShieldCheckIcon, tone: "bg-rose-500/15 text-rose-300" },
+    Settings: { icon: SettingsIcon, tone: "bg-amber-500/15 text-amber-300" },
+    "Bot System": { icon: BotIcon, tone: "bg-emerald-500/15 text-emerald-300" },
+  };
+
+  const dayLabel = (iso: string) => {
+    const d = new Date(iso);
+    const today = new Date();
+    const yest = new Date(); yest.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return "Today";
+    if (d.toDateString() === yest.toDateString()) return "Yesterday";
+    return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  };
+  const groups: { label: string; items: AuditLogEntry[] }[] = [];
+  for (const log of logs) {
+    const label = dayLabel(log.timestamp);
+    const g = groups[groups.length - 1];
+    if (g && g.label === label) g.items.push(log);
+    else groups.push({ label, items: [log] });
+  }
+
   return (
     <div className="space-y-6 pb-12">
-      <DashboardPageHero
+      <PageTitle
+        icon={ShieldAlertIcon}
         title="Audit Logs"
-        subtitle="System-wide audit trail recording all bot actions, published announcements, auto-posts, and setting updates."
-      />
-
-      {/* Header controls & Filters */}
-      <div className="flex flex-col gap-4 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-5 shadow-md">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Category Tabs */}
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                  selectedCategory === cat
-                    ? "bg-discord-blurple text-white shadow"
-                    : "bg-black/20 text-discord-text-muted hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={fetchLogs}
-              disabled={loading}
-              className="h-8 text-xs border-white/10"
-            >
-              <RefreshCwIcon className={`w-3.5 h-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+        description="Everything the bot and your team did: announcements, auto-posts, moderation and setting changes."
+        actions={
+          <>
+            <Button size="sm" variant="outline" className="rounded-full" onClick={fetchLogs} disabled={loading}>
+              <RefreshCwIcon className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
             </Button>
             {logs.length > 0 && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={clearAuditLogs}
-                className="h-8 text-xs text-rose-400 hover:bg-rose-500/10 hover:text-rose-300"
-              >
-                <Trash2Icon className="w-3.5 h-3.5 mr-1.5" /> Clear Logs
+              <Button size="sm" variant="ghost" className="rounded-full text-rose-400 hover:bg-rose-500/10 hover:text-rose-300" onClick={clearAuditLogs}>
+                <Trash2Icon className="h-3.5 w-3.5" /> Clear logs
               </Button>
             )}
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        {/* Search Input */}
-        <div className="relative">
-          <SearchIcon className="absolute left-3 top-2.5 h-4 w-4 text-discord-text-muted" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search audit logs by action, actor, target channel, or keyword..."
-            className="pl-9 bg-black/40 text-xs text-white placeholder:text-slate-500 border-white/10"
-          />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          value={selectedCategory}
+          onChange={setSelectedCategory}
+          options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+          className="flex-wrap"
+        />
+        <div className="relative w-full sm:w-80">
+          <SearchIcon className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
+          <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search events..." className="rounded-full pl-10" />
         </div>
       </div>
 
-      {/* Audit Logs Feed */}
-      <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-5 shadow-md space-y-3">
-        <div className="flex items-center justify-between border-b border-[#1E1F22] pb-3">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <ShieldAlertIcon className="w-4 h-4 text-discord-blurple" /> Event History ({logs.length})
-          </h3>
-          <span className="text-xs text-discord-text-muted">Showing latest events first</span>
+      {loading ? (
+        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.06] bg-card py-20 text-muted-foreground">
+          <RefreshCwIcon className="h-6 w-6 animate-spin" />
+          <p className="text-sm">Loading events...</p>
         </div>
-
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-12 text-discord-text-muted gap-2">
-            <RefreshCwIcon className="w-6 h-6 animate-spin text-discord-blurple" />
-            <p className="text-xs">Loading audit events...</p>
-          </div>
-        ) : logs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-discord-text-muted gap-2">
-            <ClockIcon className="w-10 h-10 opacity-20" />
-            <p className="text-sm">No audit logs found.</p>
-            <p className="text-xs text-slate-500">Events will appear here as actions are executed.</p>
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            {logs.map((log) => {
-              const isExpanded = expandedLogId === log.id;
-              const hasMetadata = log.metadata && Object.keys(log.metadata).length > 0;
-
-              return (
-                <div
-                  key={log.id}
-                  className="rounded-lg border border-white/5 bg-[#1E1F22]/70 p-3.5 transition-colors hover:border-white/10"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1.5 flex-1 min-w-[240px]">
-                      <div className="flex items-center flex-wrap gap-2">
-                        {getCategoryBadge(log.category)}
-                        <span className="font-bold text-xs text-white">{log.action}</span>
-                      </div>
-                      <p className="text-xs text-slate-300 font-medium">{log.details}</p>
-                    </div>
-
-                    <div className="flex items-center gap-4 text-right shrink-0">
-                      <div className="space-y-0.5 text-right">
-                        <span className="flex items-center gap-1 text-[11px] text-discord-text-muted justify-end">
-                          <UserIcon className="w-3 h-3 text-slate-400" /> {log.actor}
+      ) : logs.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/10 py-20 text-center">
+          <ClockIcon className="h-8 w-8 text-slate-500" />
+          <p className="text-base font-semibold text-white">No events yet</p>
+          <p className="text-sm text-muted-foreground">Actions will show up here as they happen.</p>
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {groups.map((group) => (
+            <section key={group.label}>
+              <div className="mb-3 flex items-center gap-3">
+                <h3 className="text-sm font-semibold text-white">{group.label}</h3>
+                <span className="text-xs text-muted-foreground">{group.items.length} event{group.items.length === 1 ? "" : "s"}</span>
+                <span className="h-px flex-1 bg-white/[0.06]" />
+              </div>
+              <ol className="relative space-y-1 before:absolute before:bottom-3 before:left-[19px] before:top-3 before:w-px before:bg-white/[0.07]">
+                {group.items.map((log) => {
+                  const isExpanded = expandedLogId === log.id;
+                  const hasMetadata = log.metadata && Object.keys(log.metadata).length > 0;
+                  const meta = catMeta[log.category] || { icon: ClockIcon, tone: "bg-white/10 text-slate-300" };
+                  const I = meta.icon;
+                  return (
+                    <li key={log.id} className="relative">
+                      <div
+                        onClick={() => hasMetadata && setExpandedLogId(isExpanded ? null : log.id)}
+                        className={`flex items-start gap-4 rounded-xl p-2.5 transition-colors ${hasMetadata ? "cursor-pointer hover:bg-white/[0.04]" : ""} ${isExpanded ? "bg-white/[0.04]" : ""}`}
+                      >
+                        <span className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-4 ring-background ${meta.tone}`}>
+                          <I className="h-4 w-4" />
                         </span>
-                        <p className="text-[11px] text-slate-400 font-mono">
-                          {new Date(log.timestamp).toLocaleString()}
-                        </p>
+                        <div className="min-w-0 flex-1 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span className="text-sm font-semibold text-white">{log.action}</span>
+                            <span className="text-xs text-muted-foreground">{log.category}</span>
+                          </div>
+                          <p className="mt-0.5 text-sm text-slate-300">{log.details}</p>
+                          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <UserIcon className="h-3 w-3" /> {log.actor}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2 pt-0.5">
+                          <span className="text-xs tabular-nums text-muted-foreground">{new Date(log.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                          {hasMetadata && (isExpanded ? <ChevronUpIcon className="h-4 w-4 text-muted-foreground" /> : <ChevronDownIcon className="h-4 w-4 text-muted-foreground" />)}
+                        </div>
                       </div>
-
-                      {hasMetadata && (
-                        <button
-                          onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-                          className="rounded p-1 text-discord-text-muted hover:bg-white/10 hover:text-white transition"
-                          title="Toggle Metadata"
-                        >
-                          {isExpanded ? <ChevronUpIcon className="w-4 h-4" /> : <ChevronDownIcon className="w-4 h-4" />}
-                        </button>
+                      {isExpanded && hasMetadata && (
+                        <pre className="ml-[52px] mt-1 overflow-x-auto rounded-xl bg-black/40 p-4 font-mono text-xs leading-relaxed text-slate-300">
+                          {JSON.stringify(log.metadata, null, 2)}
+                        </pre>
                       )}
-                    </div>
-                  </div>
-
-                  {/* Metadata inspector */}
-                  {isExpanded && hasMetadata && (
-                    <div className="mt-3 border-t border-white/5 pt-2.5">
-                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                        Metadata Details:
-                      </p>
-                      <pre className="rounded bg-black/60 p-2.5 text-[11px] font-mono text-emerald-400 overflow-x-auto border border-white/5">
-                        {JSON.stringify(log.metadata, null, 2)}
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

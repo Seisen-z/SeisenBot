@@ -1,437 +1,130 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useMemo, useState, type ComponentType } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { ChevronRightIcon, LayoutDashboardIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  SearchIcon,
-  MessageSquareReply,
-  Bot,
-  Megaphone,
-  Ticket,
-  BarChart3,
-  Gamepad2,
-  Pin,
-  Rocket,
-  ShieldCheck,
-  Settings2,
-  UserPlus,
-  SparklesIcon,
-  Bell,
-  UserCheck,
-  Gift,
-  Users,
-  ShieldAlert,
-  Key,
-  Heart,
-  Handshake,
-  ClipboardListIcon,
-  AtSign,
-  TrendingUp,
-  KeyRoundIcon,
-  ShieldBanIcon,
-  FileJson2Icon,
-  RotateCw,
-  History,
-  PenLine,
-  Zap,
-  Smile,
-  Tags,
-  Lock,
-  Store,
-} from "lucide-react";
-
-interface SidebarProps {
-  guildId: string;
-  collapsed?: boolean;
-  onToggleCollapsed?: () => void;
-  onNavigate?: () => void;
-  userDisplayName?: string;
-  userSubtext?: string;
-  userAvatarUrl?: string | null;
-}
+import { FEATURES, HUBS } from "@/lib/features";
+import RailServer from "./RailServer";
 
 export default function Sidebar({
   guildId,
   collapsed = false,
-  onToggleCollapsed,
   onNavigate,
-  userDisplayName = "Guest",
-  userSubtext = "N/A",
-  userAvatarUrl = null,
-}: SidebarProps) {
+  onClose,
+}: {
+  guildId: string;
+  collapsed?: boolean;
+  onNavigate?: () => void;
+  onClose?: () => void;
+}) {
   const pathname = usePathname();
-  const [searchQuery, setSearchQuery] = useState("");
+  const router = useRouter();
+  const search = useSearchParams();
+  const base = `/dashboard/${guildId}`;
 
-  type NavItem = {
-    name: string;
-    href: string;
-    icon: ComponentType<{ className?: string }>;
-    exact?: boolean;
-  };
-  type NavSection = { label: string; items: NavItem[] };
+  const activeHub = pathname.startsWith(`${base}/hub/`) ? pathname.split("/")[4] : null;
+  const activeTab = search.get("tab");
+  const [openHubs, setOpenHubs] = useState<Record<string, boolean>>({});
+  const isOpen = (id: string) => (id in openHubs ? openHubs[id] : id === activeHub);
 
-  const navSections: NavSection[] = [
-    {
-      label: "Core",
-      items: [
-        { name: "Home", href: `/dashboard/${guildId}`, icon: SparklesIcon, exact: true },
-        { name: "Audit Logs", href: `/dashboard/${guildId}/audit-logs`, icon: History },
-      ],
-    },
-    {
-      label: "Security",
-      items: [
-        { name: "Auto Moderation", href: `/dashboard/${guildId}/automod`, icon: ShieldAlert },
-        { name: "Anti-Spam", href: `/dashboard/${guildId}/anti-spam`, icon: ShieldBanIcon },
-        { name: "Ping Protection", href: `/dashboard/${guildId}/ping-protection`, icon: AtSign },
-        { name: "Trap Channels", href: `/dashboard/${guildId}/trap-channels`, icon: Lock },
-        { name: "Channel Access", href: `/dashboard/${guildId}/channel-access`, icon: KeyRoundIcon },
-      ],
-    },
-    {
-      label: "Automation",
-      items: [
-        { name: "Auto Reply", href: `/dashboard/${guildId}/autoreply`, icon: MessageSquareReply },
-        { name: "AI Help", href: `/dashboard/${guildId}/ai-help`, icon: Bot },
-        { name: "Announcements", href: `/dashboard/${guildId}/announcements`, icon: Megaphone },
-        { name: "Auto-Post", href: `/dashboard/${guildId}/auto-post`, icon: RotateCw },
-        { name: "Sticky Messages", href: `/dashboard/${guildId}/sticky`, icon: Pin },
-        { name: "Channel Renamer", href: `/dashboard/${guildId}/rename-channels`, icon: PenLine },
-        { name: "Macro Import", href: `/dashboard/${guildId}/macro-import`, icon: FileJson2Icon },
-      ],
-    },
-    {
-      label: "Community",
-      items: [
-        { name: "Leveling", href: `/dashboard/${guildId}/leveling`, icon: TrendingUp },
-        { name: "Activity Rewards", href: `/dashboard/${guildId}/activity-rewards`, icon: Zap },
-        { name: "Giveaways", href: `/dashboard/${guildId}/giveaways`, icon: Gift },
-        { name: "Boost Rewards", href: `/dashboard/${guildId}/boost`, icon: Rocket },
-        { name: "Vouch System", href: `/dashboard/${guildId}/vouch`, icon: ShieldCheck },
-        { name: "Fun Commands", href: `/dashboard/${guildId}/fun-commands`, icon: Smile },
-        { name: "Social Notifications", href: `/dashboard/${guildId}/social`, icon: Bell },
-        { name: "Roblox Monitor", href: `/dashboard/${guildId}/roblox`, icon: Gamepad2 },
-        { name: "Roblox Store", href: `/dashboard/${guildId}/robloxstore`, icon: Store },
-      ],
-    },
-    {
-      label: "Members",
-      items: [
-        { name: "Onboarding", href: `/dashboard/${guildId}/onboarding`, icon: UserCheck },
-        { name: "Reaction Roles", href: `/dashboard/${guildId}/reaction-roles`, icon: UserPlus },
-        { name: "Member Counter", href: `/dashboard/${guildId}/member-counter`, icon: Users },
-        { name: "Role Counters", href: `/dashboard/${guildId}/role-counters`, icon: Tags },
-      ],
-    },
-    {
-      label: "Tools",
-      items: [
-        { name: "Tickets", href: `/dashboard/${guildId}/tickets`, icon: Ticket },
-        { name: "Key Panels", href: `/dashboard/${guildId}/key-panels`, icon: Key },
-        { name: "Donations", href: `/dashboard/${guildId}/donations`, icon: Heart },
-        { name: "Trading", href: `/dashboard/${guildId}/trading`, icon: Handshake },
-        { name: "Applications", href: `/dashboard/${guildId}/applications`, icon: ClipboardListIcon },
-        { name: "Polls", href: `/dashboard/${guildId}/polls`, icon: BarChart3 },
-        { name: "Command Access", href: `/dashboard/${guildId}/commands`, icon: Settings2 },
-      ],
-    },
-  ];
-
-  const normalizedSearch = searchQuery.trim().toLowerCase();
-  const filteredSections = useMemo(() => {
-    if (!normalizedSearch) return navSections;
-    return navSections
-      .map((section) => ({
-        ...section,
-        items: section.items.filter((item) =>
-          item.name.toLowerCase().includes(normalizedSearch)
-        ),
-      }))
-      .filter((section) => section.items.length > 0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [normalizedSearch, guildId]);
-
-  const avatarInitial = (userDisplayName || "G").charAt(0).toUpperCase();
+  const row = "flex h-9 w-full items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-left text-[13px] font-medium transition-colors";
 
   return (
-    <div
-      className="flex h-full w-full max-h-screen flex-col"
-      style={{
-        background: "linear-gradient(180deg, #08090d 0%, #0a0b0f 100%)",
-        borderRight: "1px solid rgba(255,255,255,0.07)",
-      }}
-    >
-      {/* ── Header: logo + collapse toggle ─────────────────────────────────── */}
-      <div
-        className={cn(
-          "shrink-0 flex items-center gap-2",
-          collapsed ? "px-2 py-3" : "px-3 py-3"
-        )}
-      >
-        <Link
-          href={`/dashboard/${guildId}`}
-          onClick={onNavigate}
-          className={cn(
-            "flex min-w-0 flex-1 items-center rounded-lg transition-colors duration-150 hover:bg-white/[0.05]",
-            collapsed ? "justify-center p-2" : "gap-3 px-2 py-2"
-          )}
-        >
-          <div
-            className="shrink-0 flex h-7 w-7 items-center justify-center overflow-hidden rounded-md"
-            style={{ boxShadow: "0 0 0 1px rgba(255,255,255,0.12)" }}
-          >
-            <svg viewBox="0 0 64 64" className="h-full w-full">
-              <defs>
-                <linearGradient id="sbLogoBg" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#1e1f24" />
-                  <stop offset="100%" stopColor="#111113" />
-                </linearGradient>
-                <linearGradient id="sbLogoMark" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#f4f6fb" />
-                  <stop offset="100%" stopColor="#9da3b3" />
-                </linearGradient>
-              </defs>
-              <rect x="0" y="0" width="64" height="64" rx="13" fill="url(#sbLogoBg)" />
-              <path
-                d="M14 19h36l-8 8H22l-8 8h20l8 8H14l8-8h20l8-8H30z"
-                fill="url(#sbLogoMark)"
-              />
-              <circle cx="50" cy="14" r="3" fill="#ffffff" opacity="0.75" />
-            </svg>
-          </div>
-
+    <div className={cn("flex h-full flex-col border-r border-border bg-sidebar", collapsed ? "w-14" : "w-[250px]")}>
+      <div className="flex h-[53px] items-center justify-between gap-2 px-3">
+        <Link href={base} onClick={onNavigate} className={cn("flex items-center gap-2.5 rounded-md p-1.5", collapsed && "mx-auto")}>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/90 text-sm font-bold text-black">S</span>
           {!collapsed && (
-            <div className="min-w-0">
-              <p className="truncate text-[13px] font-semibold tracking-tight text-white">
-                Seisen Hub
-              </p>
-              <p className="truncate text-[11px]" style={{ color: "rgba(255,255,255,0.28)" }}>
-                Dashboard
-              </p>
-            </div>
+            <span className="flex flex-col items-start leading-tight">
+              <span className="text-[17px] font-semibold">Seisen</span>
+              <span className="text-xs text-muted-foreground">Server Dashboard</span>
+            </span>
           )}
         </Link>
-
-        {/* Collapse toggle always in header */}
-        {onToggleCollapsed && (
-          <button
-            type="button"
-            onClick={onToggleCollapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="shrink-0 flex h-7 w-7 items-center justify-center rounded-md transition-colors duration-150 hover:bg-white/[0.07]"
-            style={{ color: "rgba(255,255,255,0.28)" }}
-          >
-            {collapsed ? (
-              <ChevronRightIcon className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronLeftIcon className="h-3.5 w-3.5" />
-            )}
+        {onClose && (
+          <button onClick={onClose} aria-label="Close menu" className="rounded p-1 text-muted-foreground hover:text-white lg:hidden">
+            <XIcon className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      {/* ── Search ─────────────────────────────────────────────────────────── */}
-      {!collapsed && (
-        <div className="shrink-0 px-3 pb-3">
-          <div
-            className="flex items-center gap-2 rounded-lg px-3 py-[7px] transition-colors duration-150 focus-within:bg-white/[0.06]"
-            style={{
-              background: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.08)",
-            }}
+      <div className="px-3 pb-1">
+        <RailServer guildId={guildId} collapsed={collapsed} />
+      </div>
+
+      <nav className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-3">
+        <div>
+          {!collapsed && <p className="px-2.5 pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Dashboard &amp; Layouts</p>}
+          <Link
+            href={base}
+            onClick={onNavigate}
+            title="Overview"
+            className={cn(row, collapsed && "justify-center", pathname === base ? "bg-white/10 font-medium text-white" : "text-slate-300 hover:bg-white/5 hover:text-white")}
           >
-            <SearchIcon className="h-3.5 w-3.5 shrink-0" style={{ color: "rgba(255,255,255,0.25)" }} />
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search features..."
-              className="w-full bg-transparent text-[12px] focus:outline-none"
-              style={{ color: "rgba(255,255,255,0.75)" }}
-              aria-label="Search sidebar features"
-            />
-          </div>
+            <LayoutDashboardIcon className="h-4 w-4 shrink-0" />
+            {!collapsed && "Overview"}
+          </Link>
         </div>
-      )}
 
-      {/* Divider */}
-      <div className="shrink-0 mx-3" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }} />
-
-      {/* ── Nav ────────────────────────────────────────────────────────────── */}
-      <nav
-        className={cn(
-          "min-h-0 flex-1 overflow-y-auto py-3",
-          collapsed ? "px-2" : "px-2"
-        )}
-      >
-        <div className="space-y-4">
-          {filteredSections.map((section) => (
-            <div key={section.label}>
-              {!collapsed && (
-                <p
-                  className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.13em]"
-                  style={{ color: "rgba(255,255,255,0.22)" }}
-                >
-                  {section.label}
-                </p>
-              )}
-
-              <div
-                className={cn(
-                  "space-y-0.5",
-                  collapsed && "flex flex-col items-center gap-1 space-y-0"
-                )}
-              >
-                {section.items.map((item) => {
-                  // Match on whole path segments: a plain startsWith would light up
-                  // /roblox for /robloxstore, since one href is a prefix of the other.
-                  const isActive = item.exact
-                    ? pathname === item.href
-                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
-                  const Icon = item.icon;
-
-                  return (
-                    <Link
-                      key={`${section.label}-${item.href}`}
-                      href={item.href}
-                      title={collapsed ? item.name : undefined}
-                      onClick={onNavigate}
-                      className={cn(
-                        "group relative flex items-center rounded-lg transition-colors duration-150",
-                        collapsed
-                          ? "h-9 w-9 justify-center"
-                          : "gap-2.5 px-3 py-[7px]"
-                      )}
-                      style={
-                        isActive
-                          ? { background: "rgba(255,255,255,0.09)", color: "#ffffff" }
-                          : { color: "rgba(255,255,255,0.40)" }
+        <div>
+          {!collapsed && <p className="px-2.5 pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Manage</p>}
+          <ul className="space-y-1">
+            {HUBS.map((hub) => {
+              const open = isOpen(hub.id) && !collapsed;
+              const hubActive = activeHub === hub.id;
+              return (
+                <li key={hub.id}>
+                  <button
+                    type="button"
+                    title={hub.label}
+                    onClick={() => {
+                      if (collapsed || hubActive) {
+                        setOpenHubs((p) => ({ ...p, [hub.id]: !isOpen(hub.id) }));
+                      } else {
+                        setOpenHubs((p) => ({ ...p, [hub.id]: true }));
+                        router.push(`${base}/hub/${hub.id}?tab=${hub.tabs[0]}`);
+                        onNavigate?.();
                       }
-                      onMouseEnter={
-                        !isActive
-                          ? (e) => {
-                              (e.currentTarget as HTMLElement).style.background =
-                                "rgba(255,255,255,0.05)";
-                              (e.currentTarget as HTMLElement).style.color =
-                                "rgba(255,255,255,0.78)";
-                            }
-                          : undefined
-                      }
-                      onMouseLeave={
-                        !isActive
-                          ? (e) => {
-                              (e.currentTarget as HTMLElement).style.background = "";
-                              (e.currentTarget as HTMLElement).style.color =
-                                "rgba(255,255,255,0.40)";
-                            }
-                          : undefined
-                      }
-                    >
-                      {/* Active left indicator */}
-                      {isActive && !collapsed && (
-                        <span
-                          className="absolute inset-y-1.5 left-0 w-[2.5px] rounded-full"
-                          style={{ background: "rgba(255,255,255,0.65)" }}
-                        />
-                      )}
-
-                      <span
-                        className="shrink-0 transition-colors duration-150"
-                        style={
-                          isActive
-                            ? { color: "#ffffff" }
-                            : { color: "rgba(255,255,255,0.35)" }
-                        }
-                      >
-                        <Icon className="h-[15px] w-[15px]" />
-                      </span>
-
-                      {!collapsed && (
-                        <span className="truncate text-[13px] font-medium leading-none">
-                          {item.name}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-
-          {!collapsed && filteredSections.length === 0 && (
-            <p
-              className="px-2 text-[12px]"
-              style={{ color: "rgba(255,255,255,0.22)" }}
-            >
-              No matching features.
-            </p>
-          )}
+                    }}
+                    className={cn(row, collapsed && "justify-center", hubActive ? "bg-white/[0.07] font-medium text-white" : "text-slate-300 hover:bg-white/5 hover:text-white")}
+                  >
+                    <hub.icon className="h-4 w-4 shrink-0 text-slate-300" />
+                    {!collapsed && (
+                      <>
+                        <span className="flex-1 truncate">{hub.label}</span>
+                        <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[11px] font-medium text-slate-300">{hub.tabs.length}</span>
+                        <ChevronRightIcon className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
+                      </>
+                    )}
+                  </button>
+                  {open && (
+                    <ul className="mx-4 mt-1 space-y-0.5 border-l border-white/10 py-0.5 pl-2.5">
+                      {hub.tabs.map((slug) => {
+                        const f = FEATURES.find((x) => x.slug === slug);
+                        if (!f) return null;
+                        const active = hubActive && (activeTab ? activeTab === slug : slug === hub.tabs[0]);
+                        return (
+                          <li key={slug}>
+                            <Link
+                              href={`${base}/hub/${hub.id}?tab=${slug}`}
+                              onClick={onNavigate}
+                              className={cn("flex h-8 items-center rounded-md px-2 text-[13px] transition-colors", active ? "bg-white/10 font-medium text-white" : "text-muted-foreground hover:bg-white/5 hover:text-white")}
+                            >
+                              <span className="truncate">{f.name}</span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </nav>
-
-      {/* ── User footer ────────────────────────────────────────────────────── */}
-      <div className="shrink-0">
-        <div className="mx-3" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }} />
-        <div className={cn("p-3", collapsed && "flex justify-center")}>
-          {collapsed ? (
-            <div
-              className="h-7 w-7 overflow-hidden rounded-full"
-              style={{ boxShadow: "0 0 0 1px rgba(255,255,255,0.12)" }}
-            >
-              {userAvatarUrl ? (
-                <img
-                  src={userAvatarUrl}
-                  alt={userDisplayName}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div
-                  className="flex h-full w-full items-center justify-center text-[10px] font-bold text-white"
-                  style={{ background: "rgba(255,255,255,0.08)" }}
-                >
-                  {avatarInitial}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
-              <div
-                className="h-7 w-7 shrink-0 overflow-hidden rounded-full"
-                style={{ boxShadow: "0 0 0 1px rgba(255,255,255,0.12)" }}
-              >
-                {userAvatarUrl ? (
-                  <img
-                    src={userAvatarUrl}
-                    alt={userDisplayName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div
-                    className="flex h-full w-full items-center justify-center text-[10px] font-bold text-white"
-                    style={{ background: "rgba(255,255,255,0.08)" }}
-                  >
-                    {avatarInitial}
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12px] font-medium text-white">
-                  {userDisplayName}
-                </p>
-                <p
-                  className="truncate text-[11px]"
-                  style={{ color: "rgba(255,255,255,0.28)" }}
-                >
-                  {userSubtext}
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

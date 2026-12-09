@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { PageTitle } from "@/components/ui/kit";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -124,106 +124,105 @@ export default function ChannelAccessPage({ params }: { params: Promise<{ guildI
     setConfig((prev) => ({ ...prev, mappings: prev.mappings.filter((m) => m.id !== id) }));
   };
 
+  const totalChannels = config.mappings.reduce((sum, m) => sum + m.channel_ids.length, 0);
+
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-12">
+      <PageTitle
         icon={KeyRoundIcon}
         title="Channel Access"
-        subtitle="Map a role to one or more channels — text, voice, announcement, stage, or forum. Anyone holding a mapped role automatically sees (and can post in) every mapped channel, current and future holders alike, enforced natively by Discord once synced."
-        stats={[
-          { label: "Mappings", value: config.mappings.length },
-          { label: "Channels Covered", value: config.mappings.reduce((sum, m) => sum + m.channel_ids.length, 0) },
-        ]}
+        description="Give a role access to specific channels. Discord enforces it natively, for current and future role holders."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={() => loadAll(false)}>
-              <RefreshCcwIcon className="mr-2 h-4 w-4" />
-              Refresh
+          <>
+            <Button variant="outline" size="sm" className="rounded-full" onClick={() => loadAll(false)}>
+              <RefreshCcwIcon className="h-3.5 w-3.5" /> Refresh
             </Button>
-            <Button variant="outline" onClick={syncNow} disabled={syncing}>
-              {syncing ? "Syncing..." : "Sync Now"}
+            <Button variant="outline" size="sm" className="rounded-full" onClick={syncNow} disabled={syncing}>
+              {syncing ? "Syncing..." : "Sync now"}
             </Button>
-            <Button variant="discord" onClick={saveConfig} disabled={saving}>
-              {saving ? "Saving..." : "Save & Sync"}
+            <Button size="sm" className="rounded-full" onClick={saveConfig} disabled={saving}>
+              {saving ? "Saving..." : "Save & sync"}
             </Button>
-          </div>
+          </>
         }
       />
 
-      <div className="rounded-xl border border-white/10 bg-[#202225]/80 p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-white">Mappings</h3>
-          <Button variant="outline" className="h-8 px-3 text-xs" onClick={addMapping}>
-            <PlusIcon className="mr-1.5 h-3.5 w-3.5" />
-            Add Mapping
-          </Button>
-        </div>
-        {loading ? (
-          <p className="mt-3 text-sm text-discord-text-muted">Loading...</p>
-        ) : config.mappings.length === 0 ? (
-          <p className="mt-3 text-sm text-discord-text-muted">
-            No mappings yet. Add one to unlock channels for a role, e.g. the OG role → the OG lounge + OG voice channel.
-          </p>
-        ) : (
-          <div className="mt-3 space-y-3">
-            {config.mappings.map((mapping) => (
-              <div key={mapping.id} className="space-y-3 rounded-lg border border-white/10 bg-white/5 p-3">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-discord-text-muted">Role</span>
-                    <RoleSelect
-                      guildId={guildId}
-                      value={mapping.role_id}
-                      onChange={(id) => updateMapping(mapping.id, { role_id: id })}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-discord-text-muted">
-                      Channels (text, voice, announcement, stage, forum)
-                    </span>
-                    <ChannelMultiSelect
-                      guildId={guildId}
-                      value={mapping.channel_ids}
-                      onChange={(ids) => updateMapping(mapping.id, { channel_ids: ids })}
-                      types={CHANNEL_ACCESS_TYPES}
-                      placeholder="Select one or more channels..."
-                    />
-                  </label>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-4">
-                    <label className="flex items-center gap-2 text-xs text-discord-text">
-                      <input
-                        type="checkbox"
-                        checked={mapping.view_channel}
-                        onChange={(e) => updateMapping(mapping.id, { view_channel: e.target.checked })}
-                        className="h-4 w-4 accent-[#a3a7b0]"
-                      />
-                      Can View
-                    </label>
-                    <label className="flex items-center gap-2 text-xs text-discord-text">
-                      <input
-                        type="checkbox"
-                        checked={mapping.send_messages}
-                        onChange={(e) => updateMapping(mapping.id, { send_messages: e.target.checked })}
-                        className="h-4 w-4 accent-[#a3a7b0]"
-                      />
-                      Can Send
-                    </label>
-                  </div>
-                  <Button
-                    variant="outline"
-                    className="h-8 px-3 text-xs text-red-400 hover:text-red-300"
-                    onClick={() => removeMapping(mapping.id)}
-                  >
-                    <TrashIcon className="mr-1.5 h-3.5 w-3.5" />
-                    Remove Mapping
-                  </Button>
-                </div>
-              </div>
-            ))}
+      <div className="grid grid-cols-3 divide-x divide-white/[0.06] rounded-2xl border border-white/[0.06] bg-card">
+        {[
+          { v: config.mappings.length, l: "Role mappings" },
+          { v: totalChannels, l: "Channels covered" },
+          { v: config.mappings.filter((m) => m.role_id && m.channel_ids.length).length, l: "Complete rules" },
+        ].map((x) => (
+          <div key={x.l} className="px-6 py-4">
+            <p className="text-2xl font-semibold tracking-tight text-white">{x.v}</p>
+            <p className="text-xs text-muted-foreground">{x.l}</p>
           </div>
+        ))}
+      </div>
+
+      <div className="rounded-2xl border border-white/[0.06] bg-card">
+        <div className="hidden grid-cols-[280px_minmax(0,1fr)_auto_40px] items-center gap-4 border-b border-white/[0.06] px-5 py-3 text-xs font-medium uppercase tracking-wider text-muted-foreground lg:grid">
+          <span>Role</span>
+          <span>Can access</span>
+          <span>Permissions</span>
+          <span />
+        </div>
+
+        {loading ? (
+          <p className="p-6 text-sm text-muted-foreground">Loading...</p>
+        ) : config.mappings.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.06] text-slate-300"><KeyRoundIcon className="h-5 w-5" /></span>
+            <p className="text-base font-semibold text-white">No role mappings yet</p>
+            <p className="max-w-sm text-sm text-muted-foreground">Add a rule to unlock channels for a role, e.g. the OG role → the OG lounge and OG voice channel.</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-white/[0.06]">
+            {config.mappings.map((mapping) => (
+              <li key={mapping.id} className="grid items-start gap-4 px-5 py-4 lg:grid-cols-[280px_minmax(0,1fr)_auto_40px]">
+                <div>
+                  <p className="mb-1.5 text-xs text-muted-foreground lg:hidden">Role</p>
+                  <RoleSelect guildId={guildId} value={mapping.role_id} onChange={(id) => updateMapping(mapping.id, { role_id: id })} />
+                </div>
+                <div>
+                  <p className="mb-1.5 text-xs text-muted-foreground lg:hidden">Can access</p>
+                  <ChannelMultiSelect
+                    guildId={guildId}
+                    value={mapping.channel_ids}
+                    onChange={(ids) => updateMapping(mapping.id, { channel_ids: ids })}
+                    types={CHANNEL_ACCESS_TYPES}
+                    placeholder="Select channels (text, voice, announcement, stage, forum)..."
+                  />
+                </div>
+                <div className="flex items-center gap-2 lg:h-10">
+                  {([["view_channel", "View"], ["send_messages", "Send"]] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => updateMapping(mapping.id, { [key]: !mapping[key] })}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors ${mapping[key] ? "bg-white text-neutral-900" : "bg-white/[0.07] text-muted-foreground hover:text-white"}`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${mapping[key] ? "bg-emerald-600" : "bg-white/30"}`} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  title="Remove mapping"
+                  onClick={() => removeMapping(mapping.id)}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-400"
+                >
+                  <TrashIcon className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
+
+        <button onClick={addMapping} className="flex w-full items-center justify-center gap-2 rounded-b-2xl border-t border-white/[0.06] py-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.03] hover:text-white">
+          <PlusIcon className="h-4 w-4" /> Add role mapping
+        </button>
       </div>
     </div>
   );

@@ -1,185 +1,81 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useMemo, useState } from "react";
-import {
-  BotIcon,
-  MessageSquareReplyIcon,
-  ShieldAlertIcon,
-  TicketIcon,
-  GiftIcon,
-  UsersIcon,
-  SparklesIcon,
-  ArrowRightIcon,
-} from "lucide-react";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { fetchApi } from "@/lib/api";
+import { use } from "react";
+import { ArrowUpRightIcon, ChevronRightIcon, LayersIcon, PuzzleIcon, ShieldCheckIcon } from "lucide-react";
+import { FEATURES, HUBS } from "@/lib/features";
 
-type GuildHomeData = {
-  autoreplyCount: number;
-  automodEnabled: boolean;
-  ticketPanels: number;
-  giveawayCount: number;
-  memberCounterEnabled: boolean;
-};
+export default function DashboardOverviewPage({ params }: { params: Promise<{ guildId: string }> }) {
+  const { guildId } = use(params);
 
-const quickLinks = [
-  {
-    title: "Auto Reply",
-    description: "Create keyword-based smart responses for support and FAQs.",
-    href: "autoreply",
-    icon: MessageSquareReplyIcon,
-  },
-  {
-    title: "Auto Moderation",
-    description: "Configure anti-spam, filters, and moderation automation.",
-    href: "automod",
-    icon: ShieldAlertIcon,
-  },
-  {
-    title: "Tickets",
-    description: "Set up support ticket panels and category routing.",
-    href: "tickets",
-    icon: TicketIcon,
-  },
-  {
-    title: "Giveaways",
-    description: "Run giveaways with winners, key delivery, and logs.",
-    href: "giveaways",
-    icon: GiftIcon,
-  },
-];
-
-export default function DashboardGuildHomePage({ params }: { params: Promise<{ guildId: string }> }) {
-  const resolvedParams = use(params);
-  const guildId = resolvedParams.guildId;
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<GuildHomeData>({
-    autoreplyCount: 0,
-    automodEnabled: false,
-    ticketPanels: 0,
-    giveawayCount: 0,
-    memberCounterEnabled: false,
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const [autoreply, automod, tickets, giveaways, memberCounter] = await Promise.allSettled([
-          fetchApi(`/guilds/${guildId}/autoreply`),
-          fetchApi(`/guilds/${guildId}/automod`),
-          fetchApi(`/guilds/${guildId}/tickets`),
-          fetchApi(`/guilds/${guildId}/giveaways`),
-          fetchApi(`/guilds/${guildId}/member-counter`),
-        ]);
-
-        if (cancelled) return;
-
-        const autoreplyValue =
-          autoreply.status === "fulfilled" && Array.isArray(autoreply.value) ? autoreply.value.length : 0;
-        const automodEnabled =
-          automod.status === "fulfilled" ? Boolean(automod.value?.enabled) : false;
-        const ticketPanels =
-          tickets.status === "fulfilled" && Array.isArray(tickets.value?.panels) ? tickets.value.panels.length : 0;
-        const giveawayCount =
-          giveaways.status === "fulfilled" && Array.isArray(giveaways.value) ? giveaways.value.length : 0;
-        const memberCounterEnabled =
-          memberCounter.status === "fulfilled" ? Boolean(memberCounter.value?.enabled) : false;
-
-        setStats({
-          autoreplyCount: autoreplyValue,
-          automodEnabled,
-          ticketPanels,
-          giveawayCount,
-          memberCounterEnabled,
-        });
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [guildId]);
-
-  const readiness = useMemo(() => {
-    let score = 0;
-    if (stats.autoreplyCount > 0) score += 1;
-    if (stats.automodEnabled) score += 1;
-    if (stats.ticketPanels > 0) score += 1;
-    if (stats.giveawayCount > 0) score += 1;
-    if (stats.memberCounterEnabled) score += 1;
-    return `${score}/5`;
-  }, [stats]);
+  const stats = [
+    { icon: PuzzleIcon, value: FEATURES.length, label: "Modules available", note: "Every tool for your server" },
+    { icon: LayersIcon, value: HUBS.length, label: "Control hubs", note: "Grouped by what you want to do" },
+    { icon: ShieldCheckIcon, value: FEATURES.filter((f) => f.category === "protect").length, label: "Protection tools", note: "Moderation and spam control" },
+  ];
 
   return (
-    <div className="flex flex-col gap-5">
-      <DashboardPageHero
-        icon={BotIcon}
-        title="Dashboard Home"
-        subtitle="Welcome to your server control center. Start here to configure core bot systems and monitor setup status."
-        stats={[
-          { label: "Auto Replies", value: stats.autoreplyCount },
-          { label: "AutoMod", value: stats.automodEnabled ? "Enabled" : "Disabled" },
-          { label: "Ticket Panels", value: stats.ticketPanels },
-          { label: "Setup Readiness", value: readiness },
-        ]}
-      />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {quickLinks.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link key={item.href} href={`/dashboard/${guildId}/${item.href}`}>
-              <Card className="h-full transition hover:border-white/30">
-                <CardHeader>
-                  <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg border border-white/12 bg-[rgba(31,31,35,0.9)] text-white/90">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <CardTitle className="text-white">{item.title}</CardTitle>
-                  <CardDescription>{item.description}</CardDescription>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <span className="inline-flex items-center gap-2 text-sm text-white/85">
-                    Open module
-                    <ArrowRightIcon className="h-4 w-4" />
-                  </span>
-                </CardContent>
-              </Card>
-            </Link>
-          );
-        })}
+    <div className="w-full">
+      <div className="mb-6">
+        <h1 className="text-xl font-semibold tracking-tight">Overview</h1>
+        <p className="mt-1 text-muted-foreground">Everything for your server, grouped by what you are trying to do.</p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-white">
-            <UsersIcon className="h-5 w-5 text-white/90" />
-            Introduction
-          </CardTitle>
-          <CardDescription>What this Home page is for</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm text-discord-text-muted">
-          <p>
-            This page gives you a quick overview of server setup and shortcuts to the modules you use most.
-            It is designed as a landing page for the dashboard, not a config editor.
-          </p>
-          <p>
-            Use the sidebar to open full configuration pages for automation, operations, and moderation workflows.
-            The metrics above help you confirm whether core systems are already configured.
-          </p>
-          {loading && (
-            <p className="inline-flex items-center gap-2 text-discord-text">
-              <SparklesIcon className="h-4 w-4 text-white/90" />
-              Loading live module stats...
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      <div className="grid gap-4 md:grid-cols-3">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-xl border border-border bg-card p-5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-white/5 text-muted-foreground">
+                <s.icon className="h-4 w-4" />
+              </span>
+              <span className="text-3xl font-semibold tracking-tight">{s.value}</span>
+            </div>
+            <p className="mt-4 text-sm font-semibold">{s.label}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{s.note}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {HUBS.map((hub) => (
+          <section key={hub.id} className="flex flex-col rounded-xl border border-border bg-card p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-white/[0.06] text-foreground/85">
+                  <hub.icon className="h-4 w-4" />
+                </span>
+                <h2 className="truncate text-base font-semibold">{hub.label}</h2>
+              </div>
+              <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{hub.tabs.length}</span>
+            </div>
+            <p className="mt-3 text-sm text-muted-foreground">{hub.description}</p>
+            <ul className="mt-4 flex-1 divide-y divide-border border-t border-border">
+              {hub.tabs.map((slug) => {
+                const f = FEATURES.find((x) => x.slug === slug);
+                if (!f) return null;
+                return (
+                  <li key={slug}>
+                    <Link
+                      href={`/dashboard/${guildId}/hub/${hub.id}?tab=${slug}`}
+                      className="group -mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 text-sm text-foreground/85 transition-colors hover:bg-white/5 hover:text-white"
+                    >
+                      <f.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="flex-1 truncate">{f.name}</span>
+                      <ArrowUpRightIcon className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            <Link
+              href={`/dashboard/${guildId}/hub/${hub.id}`}
+              className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-white"
+            >
+              Open {hub.label} <ChevronRightIcon className="h-4 w-4" />
+            </Link>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

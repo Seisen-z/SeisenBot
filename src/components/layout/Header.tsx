@@ -1,290 +1,145 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { BellIcon, ChevronDownIcon, LoaderCircleIcon, LogOutIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, RefreshCcwIcon } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { ChevronRightIcon, LogOutIcon, MenuIcon, PanelLeftIcon, RefreshCcwIcon, SearchIcon } from "lucide-react";
+import { FEATURES, HUBS, featureFromPath } from "@/lib/features";
 import { GUILD_RESOURCE_REFRESH_EVENT } from "@/components/ui/discord-selects";
+import CommandPalette from "./CommandPalette";
 
 export default function Header({
-  showMenuButton,
-  onOpenSidebar,
-  sidebarCollapsed,
-  onToggleSidebarCollapse,
+  guildId,
+  onToggleSidebar,
+  onOpenMobile,
+  userName,
+  userAvatarUrl,
 }: {
-  showMenuButton?: boolean;
-  onOpenSidebar?: () => void;
-  sidebarCollapsed?: boolean;
-  onToggleSidebarCollapse?: () => void;
+  guildId: string;
+  onToggleSidebar: () => void;
+  onOpenMobile: () => void;
+  userName: string;
+  userAvatarUrl: string | null;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
-  const guildId = useMemo(() => pathname.match(/^\/dashboard\/(\d+)/)?.[1] ?? null, [pathname]);
-  const [guildMeta, setGuildMeta] = useState<{ id: string; name: string; icon: string | null } | null>(null);
-  const [guildOptions, setGuildOptions] = useState<Array<{ id: string; name: string; icon: string | null }>>([]);
-  const [guildLoading, setGuildLoading] = useState(false);
-  const [botLookupUnavailable, setBotLookupUnavailable] = useState(false);
-  const [switcherOpen, setSwitcherOpen] = useState(false);
-  const switcherRef = useRef<HTMLDivElement | null>(null);
-  const [refreshingResources, setRefreshingResources] = useState(false);
-
-  const handleRefreshResources = () => {
-    window.dispatchEvent(new Event(GUILD_RESOURCE_REFRESH_EVENT));
-    setRefreshingResources(true);
-    window.setTimeout(() => setRefreshingResources(false), 900);
-  };
-
-  const currentGuildPrefix = useMemo(() => (guildId ? `/dashboard/${guildId}` : null), [guildId]);
-  const canUseDropdown = Boolean(guildId);
+  const search = useSearchParams();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    if (!guildId) {
-      setGuildMeta(null);
-      setGuildLoading(false);
-      setBotLookupUnavailable(false);
-      return;
-    }
-    setGuildLoading(true);
-
-    (async () => {
-      try {
-        const dashboardGuildsRes = await fetch("/api/bot/dashboard-guilds", { cache: "no-store", credentials: "include" });
-        if (!dashboardGuildsRes.ok || cancelled) {
-          if (!cancelled) setGuildMeta(null);
-          return;
-        }
-        const dashboardData = (await dashboardGuildsRes.json().catch(() => null)) as { guilds?: Array<{ id: string; name: string; icon?: string | null }>; bot_guild_ids?: string[]; rate_limited?: boolean } | null;
-        const guilds = dashboardData?.guilds;
-        if (cancelled || !Array.isArray(guilds)) return;
-        const mappedGuilds = guilds.map((guild: any) => ({
-          id: String(guild.id),
-          name: String(guild.name || "Server"),
-          icon: guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png` : null,
-          permissions: guild.permissions ?? guild.permissions_new ?? "0",
-          owner: Boolean(guild.owner),
-        }));
-        const manageableGuilds = mappedGuilds.filter((guild) => {
-          if (guild.owner) return true;
-          try {
-            const perms = BigInt(guild.permissions || "0");
-            return (perms & BigInt(0x8)) === BigInt(0x8) || (perms & BigInt(0x20)) === BigInt(0x20);
-          } catch {
-            return false;
-          }
-        });
-
-        // Strictly show shared guilds only: user guilds ∩ bot guilds.
-        // If bot guilds cannot be fetched, fall back to manageable user guilds only.
-        let visibleGuilds: Array<{ id: string; name: string; icon: string | null }> = [];
-        let botLookupFailed = false;
-        if (Array.isArray(dashboardData?.bot_guild_ids) && !dashboardData.rate_limited) {
-          const botGuildIds = new Set(dashboardData.bot_guild_ids.map((id) => String(id)));
-          visibleGuilds = manageableGuilds.filter((guild) => botGuildIds.has(guild.id));
-        } else {
-          botLookupFailed = true;
-          visibleGuilds = manageableGuilds;
-        }
-
-        setGuildOptions(visibleGuilds);
-        setBotLookupUnavailable(botLookupFailed);
-        const current = visibleGuilds.find((guild) => guild.id === String(guildId))
-          || manageableGuilds.find((guild) => guild.id === String(guildId))
-          || mappedGuilds.find((guild) => guild.id === String(guildId));
-        if (!current) {
-          setGuildMeta(null);
-          return;
-        }
-        setGuildMeta(current);
-      } catch {
-        if (!cancelled) {
-          setGuildMeta(null);
-          setGuildOptions([]);
-          setBotLookupUnavailable(true);
-        }
-      } finally {
-        if (!cancelled) setGuildLoading(false);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
       }
-    })();
-
+    };
+    const onDown = (e: MouseEvent) => menuRef.current && !menuRef.current.contains(e.target as Node) && setMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
     return () => {
-      cancelled = true;
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
     };
-  }, [guildId]);
-
-  useEffect(() => {
-    const onDocClick = (event: MouseEvent) => {
-      if (!switcherRef.current) return;
-      if (!switcherRef.current.contains(event.target as Node)) {
-        setSwitcherOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  const handleSwitchGuild = (nextGuildId: string) => {
-    const suffix = currentGuildPrefix && pathname.startsWith(currentGuildPrefix)
-      ? pathname.slice(currentGuildPrefix.length)
-      : "";
-    const nextPath = `/dashboard/${nextGuildId}${suffix || ""}`;
-    setSwitcherOpen(false);
-    router.push(nextPath);
-  };
+  // Breadcrumb: Dashboard / Section / Page
+  const crumbs: string[] = ["Dashboard"];
+  const base = `/dashboard/${guildId}`;
+  if (pathname.startsWith(`${base}/hub/`)) {
+    const hub = HUBS.find((h) => h.id === pathname.split("/")[4]);
+    if (hub) {
+      crumbs.push(hub.label);
+      const tab = search.get("tab");
+      const slug = tab && hub.tabs.includes(tab) ? tab : hub.tabs[0];
+      crumbs.push(FEATURES.find((f) => f.slug === slug)?.name ?? "");
+    }
+  } else {
+    const f = featureFromPath(pathname);
+    if (f) crumbs.push(f.name);
+  }
+
+  const iconBtn = "inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/5 hover:text-white";
 
   return (
-    <header className="sticky top-0 z-20 border-b border-white/10 bg-[rgba(11,11,13,0.94)] px-4 py-3 backdrop-blur-xl sm:px-6">
-      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-4">
+    <header className="sticky top-0 z-20 border-b border-border bg-background">
+      <div className="flex h-[53px] items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={onToggleSidebarCollapse}
-            className="hidden h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-[rgba(18,18,20,0.96)] text-discord-text-muted transition hover:text-white lg:inline-flex"
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {sidebarCollapsed ? <PanelLeftOpenIcon className="h-4.5 w-4.5" /> : <PanelLeftCloseIcon className="h-4.5 w-4.5" />}
+          <button onClick={onOpenMobile} aria-label="Open menu" className={`${iconBtn} lg:hidden`}>
+            <MenuIcon className="h-5 w-5" />
           </button>
-          {showMenuButton && (
-            <button
-              type="button"
-              onClick={onOpenSidebar}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-[rgba(18,18,20,0.96)] text-discord-text transition hover:bg-[rgba(28,28,31,0.96)] lg:hidden"
-              aria-label="Open sidebar"
-            >
-              <MenuIcon className="h-5 w-5" />
-            </button>
-          )}
+          <button onClick={onToggleSidebar} aria-label="Toggle sidebar" className={`${iconBtn} hidden lg:inline-flex`}>
+            <PanelLeftIcon className="h-5 w-5" />
+          </button>
+          <span className="hidden h-4 w-px bg-white/15 sm:block" />
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm sm:flex">
+            {crumbs.filter(Boolean).map((c, i, arr) => (
+              <span key={i} className="flex items-center gap-1.5">
+                {i === 0 ? (
+                  <Link href={base} className="text-muted-foreground hover:text-white">{c}</Link>
+                ) : (
+                  <span className={i === arr.length - 1 ? "font-medium text-white" : "text-muted-foreground"}>{c}</span>
+                )}
+                {i < arr.length - 1 && <ChevronRightIcon className="h-3.5 w-3.5 text-muted-foreground" />}
+              </span>
+            ))}
+          </nav>
+        </div>
 
-          <div ref={switcherRef} className="relative hidden sm:block">
-            <button
-              type="button"
-              onClick={() => {
-                if (canUseDropdown) {
-                  setSwitcherOpen((prev) => !prev);
-                } else {
-                  router.push("/");
-                }
-              }}
-              className="group flex items-center gap-3 rounded-xl border border-white/10 bg-[rgba(18,18,20,0.86)] px-3 py-2 transition hover:border-white/30"
-              title="Switch server"
-              aria-busy={guildLoading}
-              aria-expanded={switcherOpen}
-            >
-            <div className="h-8 w-8 overflow-hidden rounded-lg ring-1 ring-white/15">
-              {guildLoading ? (
-                <div className="flex h-full w-full items-center justify-center bg-[#1a1b21] text-discord-text-muted">
-                  <LoaderCircleIcon className="h-4 w-4 animate-spin" />
-                </div>
-              ) : guildMeta?.icon ? (
-                <img src={guildMeta.icon} alt={guildMeta.name} className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-[#1a1b21] text-xs font-bold text-white">
-                  {(guildMeta?.name || "S").charAt(0).toUpperCase()}
-                </div>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setPaletteOpen(true)}
+            className="mr-1 hidden h-9 items-center gap-2 rounded-md border border-input px-3 text-sm text-muted-foreground hover:bg-white/5 hover:text-white md:flex"
+          >
+            <SearchIcon className="h-4 w-4" />
+            <span className="pr-6">Search</span>
+            <kbd className="rounded border border-border px-1.5 text-[10px]">Ctrl K</kbd>
+          </button>
+          <button onClick={() => setPaletteOpen(true)} aria-label="Search" className={`${iconBtn} md:hidden`}>
+            <SearchIcon className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => {
+              window.dispatchEvent(new Event(GUILD_RESOURCE_REFRESH_EVENT));
+              setRefreshing(true);
+              setTimeout(() => setRefreshing(false), 900);
+            }}
+            title="Refresh channels and roles from Discord"
+            aria-label="Refresh channels and roles"
+            className={iconBtn}
+          >
+            <RefreshCcwIcon className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+          </button>
+
+          <div ref={menuRef} className="relative ml-1">
+            <button onClick={() => setMenuOpen((o) => !o)} aria-label="Account" className="relative h-8 w-8 rounded-full bg-secondary">
+              {userAvatarUrl ? <img src={userAvatarUrl} alt="" className="h-full w-full rounded-full object-cover" /> : (
+                <span className="flex h-full w-full items-center justify-center text-xs font-bold text-white">{userName.charAt(0).toUpperCase()}</span>
               )}
-            </div>
-            <div className="min-w-0">
-              <p className="max-w-[180px] truncate text-sm font-semibold text-white">
-                {guildLoading ? "Loading server..." : guildMeta?.name || "Unknown Server"}
-              </p>
-              <p className="text-[11px] text-discord-text-muted">Switch server</p>
-            </div>
-            <ChevronDownIcon className={`h-3.5 w-3.5 text-discord-text-muted transition group-hover:text-white ${switcherOpen ? "rotate-180" : ""}`} />
-            <div className={guildLoading ? "h-2 w-2 rounded-full bg-white/35" : "h-2 w-2 rounded-full bg-white/70"} />
+              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-500" />
             </button>
-            {canUseDropdown && switcherOpen && (
-              <div className="absolute left-0 top-[calc(100%+8px)] z-50 w-[300px] overflow-hidden rounded-xl border border-white/12 bg-[#121317] shadow-2xl">
-                <div className="max-h-[340px] overflow-y-auto p-2">
-                  {guildOptions.map((guild) => {
-                    const active = guild.id === guildId;
-                    return (
-                      <button
-                        key={guild.id}
-                        type="button"
-                        onClick={() => handleSwitchGuild(guild.id)}
-                        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition ${
-                          active ? "bg-white/12 text-white" : "text-discord-text-muted hover:bg-white/8 hover:text-white"
-                        }`}
-                      >
-                        <div className="h-8 w-8 overflow-hidden rounded-md ring-1 ring-white/15">
-                          {guild.icon ? (
-                            <img src={guild.icon} alt={guild.name} className="h-full w-full object-cover" />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center bg-[#1a1b21] text-xs font-bold text-white">
-                              {guild.name.charAt(0).toUpperCase()}
-                            </div>
-                          )}
-                        </div>
-                        <span className="truncate text-sm">{guild.name}</span>
-                      </button>
-                    );
-                  })}
-                  {guildOptions.length === 0 && (
-                    <div className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-discord-text-muted">
-                      {botLookupUnavailable
-                        ? "Bot server unavailable. Showing your manageable servers."
-                        : "No shared servers with bot found."}
-                    </div>
-                  )}
+            {menuOpen && (
+              <div className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-md border border-border bg-card shadow-lg">
+                <div className="flex items-center gap-3 border-b border-border p-3">
+                  <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-secondary">
+                    {userAvatarUrl && <img src={userAvatarUrl} alt="" className="h-full w-full object-cover" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-white">{userName}</span>
+                    <span className="block text-xs text-muted-foreground">Signed in with Discord</span>
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSwitcherOpen(false);
-                    router.push("/");
-                  }}
-                  className="w-full border-t border-white/10 px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.08em] text-discord-text-muted transition hover:bg-white/8 hover:text-white"
-                >
-                  Open server selection page
-                </button>
+                <Link href="/" className="block px-3 py-2 text-sm text-slate-300 hover:bg-white/5" onClick={() => setMenuOpen(false)}>All servers</Link>
+                <a href="/api/auth/discord/logout" className="flex items-center gap-2 border-t border-border px-3 py-2 text-sm text-slate-300 hover:bg-white/5">
+                  <LogOutIcon className="h-4 w-4" /> Log out
+                </a>
               </div>
             )}
           </div>
-          <Link
-            href="/"
-            className="group inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[rgba(18,18,20,0.86)] text-discord-text-muted transition hover:border-white/30 hover:text-white sm:hidden"
-            title="Switch server"
-            aria-label="Switch server"
-          >
-            {guildMeta?.icon ? (
-              <img src={guildMeta.icon} alt={guildMeta.name} className="h-6 w-6 rounded-md object-cover" />
-            ) : guildLoading ? (
-              <LoaderCircleIcon className="h-4 w-4 animate-spin" />
-            ) : (
-              <ChevronDownIcon className="h-4 w-4" />
-            )}
-          </Link>
-
-        </div>
-
-        <div className="flex items-center gap-2">
-          {canUseDropdown && (
-            <button
-              type="button"
-              onClick={handleRefreshResources}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[rgba(18,18,20,0.86)] text-discord-text-muted transition hover:text-white"
-              title="Refresh channels & roles from Discord"
-              aria-label="Refresh channels & roles"
-            >
-              <RefreshCcwIcon className={`h-4 w-4 ${refreshingResources ? "animate-spin" : ""}`} />
-            </button>
-          )}
-          <button
-            type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[rgba(18,18,20,0.86)] text-discord-text-muted transition hover:text-white"
-            aria-label="Notifications"
-          >
-            <BellIcon className="h-4 w-4" />
-          </button>
-          <a
-            href="/api/auth/discord/logout"
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/12 bg-[rgba(18,18,20,0.96)] px-3 text-xs font-semibold uppercase tracking-[0.12em] text-discord-text transition hover:border-white/35 hover:bg-white/10 hover:text-white"
-          >
-            <LogOutIcon className="h-4 w-4" />
-            Logout
-          </a>
         </div>
       </div>
+      <CommandPalette guildId={guildId} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </header>
   );
 }

@@ -6,9 +6,10 @@ import { fetchApi } from "@/lib/api";
 import { Button } from "./button";
 import { Input } from "./input";
 import { Textarea } from "./textarea";
-import { Copy, Eye, FileJson, Sparkles, UploadIcon, Trash2Icon, PlusIcon, RotateCwIcon, CheckCircle2Icon } from "lucide-react";
+import { FileJson, Sparkles, UploadIcon, Trash2Icon, PlusIcon, RotateCwIcon, CheckCircle2Icon, ChevronDownIcon, ImageIcon, MessageSquareIcon, TypeIcon, LinkIcon } from "lucide-react";
 import { DiscordMessagePreview } from "./discord-message";
 import { ImageUploader } from "./image-uploader";
+import { CollapseSection as EditorSection } from "./kit";
 
 export interface EmbedConfig {
   content?: string;
@@ -67,10 +68,10 @@ function GameIdThumbnail({
           value={gameId}
           placeholder="Enter Universe ID (e.g. 6872265039)"
           onChange={(e) => { onGameIdChange(e.target.value); setStatus("idle"); }}
-          className="bg-black/50 border-white/10 text-xs text-white pr-8"
+          className="pr-8"
         />
         {status === "fetching" && (
-          <RotateCwIcon className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 animate-spin pointer-events-none" />
+          <RotateCwIcon className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground animate-spin pointer-events-none" />
         )}
         {status === "ok" && (
           <CheckCircle2Icon className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-emerald-400 pointer-events-none" />
@@ -343,113 +344,128 @@ export function AdvancedEmbedEditor({
     }
   };
 
-  return (
-    <div className="flex flex-col">
-      {/* Top Navigation Bar with Icons & Pill Container */}
-      <div className="flex overflow-hidden rounded-t-2xl border border-white/10 border-b-0 bg-slate-950/80 backdrop-blur-xl p-1.5 gap-1.5">
-        <button
-          type="button"
-          onClick={() => setTab("visual")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold uppercase tracking-wider rounded-xl transition-all duration-200 cursor-pointer ${
-            tab === "visual"
-              ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/20"
-              : "text-slate-400 hover:text-white hover:bg-white/5"
-          }`}
-        >
-          <Sparkles className="h-3.5 w-3.5" /> Visual Editor
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("raw")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold uppercase tracking-wider rounded-xl transition-all duration-200 cursor-pointer ${
-            tab === "raw"
-              ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/20"
-              : "text-slate-400 hover:text-white hover:bg-white/5"
-          }`}
-        >
-          <FileJson className="h-3.5 w-3.5" /> Raw JSON
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("preview")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold uppercase tracking-wider rounded-xl transition-all duration-200 cursor-pointer ${
-            tab === "preview"
-              ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/20"
-              : "text-slate-400 hover:text-white hover:bg-white/5"
-          }`}
-        >
-          <Eye className="h-3.5 w-3.5" /> Live Preview
-        </button>
-      </div>
+  const colorHex =
+    typeof config.color === "string" && config.color.startsWith("#")
+      ? config.color
+      : typeof config.color === "number"
+      ? `#${config.color.toString(16).padStart(6, "0")}`
+      : "#5865F2";
+  const COLOR_PRESETS = ["#5865F2", "#57F287", "#FEE75C", "#EB459E", "#ED4245", "#FFFFFF", "#2B2D31"];
 
-      <div className="glass-card min-h-[450px] rounded-b-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl shadow-2xl">
+  const previewMessage = {
+    content: config.content,
+    embeds: [{
+      // With a cover photo the title is written on the cover and there is no small icon
+      title: coverUrl ? undefined : config.title,
+      description: config.description,
+      color: typeof config.color === "string" && config.color.startsWith("#")
+        ? parseInt(config.color.replace("#", ""), 16)
+        : parseInt(String(config.color)) || 5814783,
+      header: coverUrl ? { url: coverPicture || coverUrl, text: coverPicture ? undefined : config.title } : undefined,
+      thumbnail: !coverUrl && config.thumbnail_url ? { url: config.thumbnail_url } : undefined,
+      image: config.image_url ? { url: config.image_url } : undefined,
+      images: Array.isArray(config.images) && config.images.length > 0 ? config.images.map((url) => ({ url })) : undefined,
+      footer: config.footer ? { text: config.footer } : undefined,
+      fields: config.fields || [],
+    }],
+    components: Array.isArray(config.components) && config.components.length > 0
+      ? config.components
+      : Array.isArray(config.buttons) && config.buttons.length > 0
+      ? [{
+          type: 1,
+          components: config.buttons
+            .filter((b: any) => b?.url)
+            .slice(0, 5)
+            .map((b: any) => ({ type: 2, style: 5, label: b.label || "Button", url: b.url })),
+        }]
+      : [],
+  };
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(380px,460px)]">
+      {/* ───── Editor column ───── */}
+      <div className="min-w-0 space-y-4">
+        <div className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] p-1">
+          {([["visual", "Editor", Sparkles], ["raw", "JSON", FileJson]] as const).map(([id, label, I]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors ${tab === id ? "bg-white text-neutral-900" : "text-muted-foreground hover:text-white"}`}
+            >
+              <I className="h-3.5 w-3.5" /> {label}
+            </button>
+          ))}
+        </div>
+
         {tab === "visual" && (
-          <div className="flex flex-col gap-5">
-            {children}
-            <div>
-              <label className="mb-2 block text-xs font-semibold text-slate-300">Message Content / Outside Text</label>
+          <div className="space-y-3">
+            {children && <div className="rounded-xl bg-white/[0.04] p-4">{children}</div>}
+
+            <EditorSection icon={MessageSquareIcon} title="Message text" hint="Shown above the embed, e.g. role pings">
               <Input
                 value={config.content || ""}
                 onChange={(e) => onChange("content", e.target.value)}
-                placeholder="Text printed above the embed... (e.g. role pings or main message text)"
-                className="bg-black/50 border-white/10 text-xs text-white"
+                placeholder="Text printed above the embed..."
               />
-            </div>
+            </EditorSection>
 
-            <div className="pt-4 border-t border-white/10 space-y-5">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Embed Card Configuration</h3>
-              <div className="flex flex-col gap-5">
-                <ImageUploader 
+            <EditorSection icon={Sparkles} title="Embed" hint={config.title || "Title, description and colour"} defaultOpen>
+              <div className="space-y-5">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Title</label>
+                  <Input value={config.title || ""} onChange={(e) => onChange("title", e.target.value)} placeholder="Embed title" />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Description</label>
+                  <Textarea
+                    className="min-h-[9rem] font-mono text-[13px]"
+                    value={config.description || ""}
+                    onChange={(e) => onChange("description", e.target.value)}
+                    placeholder="Supports markdown, emojis and URLs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Accent colour</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {COLOR_PRESETS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        title={c}
+                        onClick={() => onChange("color", c)}
+                        style={{ backgroundColor: c }}
+                        className={`h-8 w-8 rounded-full ring-offset-2 ring-offset-card transition ${colorHex.toLowerCase() === c.toLowerCase() ? "ring-2 ring-white" : "ring-1 ring-white/15 hover:ring-white/40"}`}
+                      />
+                    ))}
+                    <input
+                      type="color"
+                      value={colorHex}
+                      onChange={(e) => onChange("color", e.target.value)}
+                      className="h-8 w-10 cursor-pointer rounded-lg border border-input bg-transparent p-0.5"
+                      title="Custom colour"
+                    />
+                    <Input className="h-8 w-36" value={config.color || ""} placeholder="#5865F2" onChange={(e) => onChange("color", e.target.value)} />
+                  </div>
+                </div>
+              </div>
+            </EditorSection>
+
+            <EditorSection icon={ImageIcon} title="Media" hint="Images, cover photo and gallery">
+              <div className="space-y-5">
+                <ImageUploader
+                  bare
                   onApplyImage={(url) => onChange("image_url", url)}
                   onApplyThumbnail={(url) => onChange("thumbnail_url", url)}
                   onAddMultiImage={(url) => onChange("images", [...(config.images || []), url])}
                 />
-                <div>
-                  <label className="mb-2 block text-xs font-semibold text-slate-300">Embed Title</label>
-                  <Input
-                    value={config.title || ""}
-                    onChange={(e) => onChange("title", e.target.value)}
-                    placeholder="Enter embed title..."
-                    className="bg-black/50 border-white/10 text-xs text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-2 block text-xs font-semibold text-slate-300">Description</label>
-                  <Textarea
-                    className="h-40 font-mono text-xs bg-black/50 border-white/10 text-white"
-                    value={config.description || ""}
-                    onChange={(e) => onChange("description", e.target.value)}
-                    placeholder="Enter embed body description (supports markdown, emojis, URLs)..."
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-300">Embed Color Accent</label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={
-                          typeof config.color === "string" && config.color.startsWith("#")
-                            ? config.color
-                            : typeof config.color === "number"
-                            ? `#${config.color.toString(16).padStart(6, "0")}`
-                            : "#5865F2"
-                        }
-                        onChange={(e) => onChange("color", e.target.value)}
-                        className="h-9 w-10 cursor-pointer rounded-lg border border-white/10 bg-black/40 p-0.5 shrink-0"
-                        title="Pick Accent Color"
-                      />
-                      <Input
-                        value={config.color || ""}
-                        placeholder="#5865F2 or Decimal"
-                        onChange={(e) => onChange("color", e.target.value)}
-                        className="bg-black/50 border-white/10 text-xs text-white"
-                      />
-                    </div>
+                    <label className="mb-2 block text-sm font-medium text-foreground">Banner image URL</label>
+                    <Input value={config.image_url || ""} placeholder="https://..." onChange={(e) => onChange("image_url", e.target.value)} />
                   </div>
                   <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-300">Cover Photo — Roblox Game ID</label>
+                    <label className="mb-2 block text-sm font-medium text-foreground">Cover photo <span className="font-normal text-muted-foreground">(Roblox game ID)</span></label>
                     <GameIdThumbnail
                       gameId={config.thumbnail_game_id || ""}
                       coverUrl={coverUrl}
@@ -459,107 +475,61 @@ export function AdvancedEmbedEditor({
                     />
                   </div>
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-300">Image URL (Large Body Banner)</label>
-                    <Input
-                      value={config.image_url || ""}
-                      placeholder="https://..."
-                      onChange={(e) => onChange("image_url", e.target.value)}
-                      className="bg-black/50 border-white/10 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-300">Footer Text</label>
-                    <Input
-                      value={config.footer || ""}
-                      placeholder="Enter footer text..."
-                      onChange={(e) => onChange("footer", e.target.value)}
-                      className="bg-black/50 border-white/10 text-xs text-white"
-                    />
-                  </div>
-                </div>
-
                 <div>
-                  <label className="mb-2 block text-xs font-semibold text-slate-300">Gallery Image URLs (Outside Embed Grid)</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Gallery images</label>
                   <div className="space-y-2">
                     {(config.images || []).map((url, idx) => (
-                      <div key={idx} className="flex gap-2 items-center">
-                        <Input 
-                          value={url} 
+                      <div key={idx} className="flex items-center gap-2">
+                        <Input
+                          value={url}
                           placeholder="https://..."
                           onChange={(e) => {
                             const newImages = [...(config.images || [])];
                             newImages[idx] = e.target.value;
                             onChange("images", newImages);
                           }}
-                          className="flex-1 bg-black/50 border-white/10 text-xs"
+                          className="flex-1"
                         />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            const newImages = (config.images || []).filter((_, i) => i !== idx);
-                            onChange("images", newImages);
-                          }}
-                          className="h-8 px-2.5 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 text-xs font-semibold"
-                        >
-                          <Trash2Icon className="h-3.5 w-3.5 mr-1" /> Remove
+                        <Button type="button" variant="ghost" size="icon" className="text-rose-400 hover:text-rose-300" onClick={() => onChange("images", (config.images || []).filter((_, i) => i !== idx))}>
+                          <Trash2Icon className="h-4 w-4" />
                         </Button>
                       </div>
                     ))}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onChange("images", [...(config.images || []), ""])}
-                      className="w-full justify-center border-dashed border-white/20 text-xs text-slate-300 hover:border-blue-500 hover:text-blue-400 rounded-lg"
-                    >
-                      <PlusIcon className="h-3.5 w-3.5 mr-1.5" /> Add Gallery Image URL
+                    <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => onChange("images", [...(config.images || []), ""])}>
+                      <PlusIcon className="h-3.5 w-3.5" /> Add gallery image
                     </Button>
                   </div>
                 </div>
               </div>
-            </div>
+            </EditorSection>
 
-            {bottomChildren}
+            <EditorSection icon={TypeIcon} title="Footer" hint={config.footer || "Small text at the bottom"}>
+              <Input value={config.footer || ""} placeholder="Footer text" onChange={(e) => onChange("footer", e.target.value)} />
+            </EditorSection>
+
+            {bottomChildren && (
+              <EditorSection icon={LinkIcon} title="Buttons & extras" hint="Link buttons and more" defaultOpen>
+                {bottomChildren}
+              </EditorSection>
+            )}
           </div>
         )}
 
         {tab === "raw" && (
-          <div className="flex flex-col h-full space-y-4">
+          <div className="space-y-4 rounded-xl bg-white/[0.04] p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h4 className="text-white text-sm font-bold uppercase tracking-wider">Raw JSON Source Payload</h4>
-                <p className="text-xs text-slate-400 mt-0.5">Paste or upload JSON payload exported from Discohook, Sapphire, or Carl-bot. Changes auto-sync instantly.</p>
+                <h4 className="text-sm font-medium text-white">Raw JSON</h4>
+                <p className="mt-0.5 text-xs text-muted-foreground">Paste a payload from Discohook, Sapphire or Carl-bot. Changes sync instantly.</p>
               </div>
-
-              <div className="shrink-0">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".json,application/json,text/plain"
-                  className="hidden"
-                  onChange={handleTemplateFileUpload}
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="border-white/20 text-xs font-semibold text-slate-300 hover:border-blue-500 hover:text-blue-400"
-                >
-                  <UploadIcon className="h-3.5 w-3.5 mr-1.5" /> Upload JSON
-                </Button>
-              </div>
+              <input ref={fileInputRef} type="file" accept=".json,application/json,text/plain" className="hidden" onChange={handleTemplateFileUpload} />
+              <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => fileInputRef.current?.click()}>
+                <UploadIcon className="h-3.5 w-3.5" /> Upload JSON
+              </Button>
             </div>
-
-            {rawError && <p className="text-xs text-rose-400 font-medium">{rawError}</p>}
-
+            {rawError && <p className="text-xs font-medium text-rose-400">{rawError}</p>}
             <Textarea
-              className="min-h-[400px] flex-1 border-white/10 bg-black/60 font-mono text-xs leading-relaxed text-slate-200 focus:border-blue-500"
+              className="min-h-[420px] font-mono text-[13px] leading-relaxed"
               value={rawText}
               onChange={(e) => handleRawChange(e.target.value)}
               placeholder="{...}"
@@ -567,53 +537,26 @@ export function AdvancedEmbedEditor({
             />
           </div>
         )}
-
-        {tab === "preview" && (
-          <div className="min-h-[420px] rounded-2xl border border-white/10 bg-[#313338] p-6 shadow-2xl space-y-4">
-            <div className="flex items-center gap-2 border-b border-white/10 pb-3 text-slate-400 text-xs font-semibold">
-              <span className="text-slate-500 font-bold text-sm">#</span>
-              <span>preview-channel</span>
-              <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-mono text-slate-300 ml-auto">LIVE DISCORD SIMULATOR</span>
-            </div>
-            <div className="w-full max-w-[540px]">
-              <DiscordMessagePreview
-                message={{
-                  content: config.content,
-                  embeds: [{
-                    // With a cover photo the title is written on the cover and there is no small icon
-                    title: coverUrl ? undefined : config.title,
-                    description: config.description,
-                    color: typeof config.color === "string" && config.color.startsWith("#") 
-                      ? parseInt(config.color.replace("#", ""), 16) 
-                      : parseInt(String(config.color)) || 5814783,
-                    header: coverUrl ? { url: coverPicture || coverUrl, text: coverPicture ? undefined : config.title } : undefined,
-                    thumbnail: !coverUrl && config.thumbnail_url ? { url: config.thumbnail_url } : undefined,
-                    image: config.image_url ? { url: config.image_url } : undefined,
-                    images: Array.isArray(config.images) && config.images.length > 0 ? config.images.map(url => ({ url })) : undefined,
-                    footer: config.footer ? { text: config.footer } : undefined,
-                    fields: config.fields || []
-                  }],
-                  components: Array.isArray(config.components) && config.components.length > 0
-                    ? config.components
-                    : Array.isArray(config.buttons) && config.buttons.length > 0
-                    ? [{
-                        type: 1,
-                        components: config.buttons
-                          .filter((b: any) => b?.url)
-                          .slice(0, 5)
-                          .map((b: any) => ({ type: 2, style: 5, label: b.label || "Button", url: b.url })),
-                      }]
-                    : []
-                }}
-                botUser={{
-                  username: "Seisen Bot",
-                  avatar: "https://cdn.discordapp.com/embed/avatars/0.png"
-                }}
-              />
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* ───── Live preview column ───── */}
+      <aside className="min-w-0 xl:sticky xl:top-0 xl:self-start">
+        <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#313338]">
+          <div className="flex items-center gap-2 border-b border-black/20 bg-[#2b2d31] px-4 py-3 text-sm">
+            <span className="font-bold text-slate-400">#</span>
+            <span className="font-medium text-slate-200">preview-channel</span>
+            <span className="ml-auto flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Live
+            </span>
+          </div>
+          <div className="max-h-[calc(100vh-14rem)] overflow-y-auto p-4">
+            <DiscordMessagePreview
+              message={previewMessage}
+              botUser={{ username: "Seisen Bot", avatar: "https://cdn.discordapp.com/embed/avatars/0.png" }}
+            />
+          </div>
+        </div>
+      </aside>
     </div>
   );
 }

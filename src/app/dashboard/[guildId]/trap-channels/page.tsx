@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, OptionTiles, RangeField, SaveBar, SwitchRow } from "@/components/ui/kit";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ChannelSelect, ChannelMultiSelect, RoleMultiSelect } from "@/components/ui/discord-selects";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { ShieldBanIcon, RefreshCcwIcon } from "lucide-react";
+import { ShieldBanIcon, LogOutIcon, BanIcon } from "lucide-react";
 
 type TrapChannelConfig = {
   enabled: boolean;
@@ -101,134 +101,86 @@ export default function TrapChannelsPage({ params }: { params: Promise<{ guildId
     }
   };
 
+  const setCfg = (patch: Partial<TrapChannelConfig>) => setConfig((prev) => ({ ...prev, ...patch }));
+
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-28">
+      <StatusBanner
         icon={ShieldBanIcon}
+        active={config.enabled}
         title="Trap Channels"
-        subtitle="Anyone (other than exempt roles or server admins) who sends a message in one of these channels is immediately kicked or banned, and their recent messages are purged from the server. Use this for honeypot/no-post channels, not channels real members are meant to use."
-        stats={[
-          { label: "Trap Channels", value: config.channel_ids.length },
-          { label: "Action", value: config.action === "ban" ? "Ban" : "Kick" },
-          { label: "Purge Window", value: `${config.delete_message_hours}h` },
-        ]}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button variant="outline" onClick={() => loadConfig(false)}>
-              <RefreshCcwIcon className="mr-2 h-4 w-4" />
-              Refresh
-            </Button>
-            <Button variant="discord" onClick={saveConfig} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
-            </Button>
-          </div>
-        }
-      />
+        description="Honeypot channels. Anyone who posts in one (except exempt roles and admins) is removed instantly and their recent messages are purged."
+        onToggle={(v) => setCfg({ enabled: v })}
+      >
+        <Readout label="Trap channels" value={config.channel_ids.length} />
+        <Readout label="Punishment" value={config.action === "ban" ? "Ban" : "Kick"} />
+        <Readout label="Purge window" value={`${config.delete_message_hours}h`} />
+        <Readout label="Exempt roles" value={config.exempt_role_ids.length} />
+      </StatusBanner>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <label className="space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Enabled</span>
-          <select
-            value={config.enabled ? "1" : "0"}
-            onChange={(e) => setConfig((prev) => ({ ...prev, enabled: e.target.value === "1" }))}
-            className="h-10 w-full rounded-md border border-[#1E1F22] bg-[#1f2023] px-3 text-sm outline-none transition focus:border-white/30 text-discord-text"
-          >
-            <option value="1">Enabled</option>
-            <option value="0">Disabled</option>
-          </select>
-        </label>
+      <div className="relative space-y-6 pl-0 md:pl-12">
+        <div className="absolute bottom-4 left-[19px] top-4 hidden w-px bg-white/10 md:block" />
 
-        <label className="space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Action</span>
-          <select
+        <TrapStep n={1} title="Pick the trap channels" description="Channels real members should never use. Don't trap a channel people actually post in.">
+          <ChannelMultiSelect guildId={guildId} value={config.channel_ids} onChange={(ids) => setCfg({ channel_ids: ids })} types={[0, 2, 5, 13, 15]} placeholder="Select one or more channels to trap..." />
+        </TrapStep>
+
+        <TrapStep n={2} title="Choose the punishment" description="What happens to whoever falls into the trap.">
+          <OptionTiles<"kick" | "ban">
+            columns={2}
             value={config.action}
-            onChange={(e) => setConfig((prev) => ({ ...prev, action: e.target.value as "kick" | "ban" }))}
-            className="h-10 w-full rounded-md border border-[#1E1F22] bg-[#1f2023] px-3 text-sm outline-none transition focus:border-white/30 text-discord-text"
-          >
-            <option value="kick">Kick</option>
-            <option value="ban">Ban</option>
-          </select>
-        </label>
-
-        <label className="space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">
-            Purge Window (Hours, max 168 = 7 days)
-          </span>
-          <Input
-            type="number"
-            min={0}
-            max={168}
-            value={config.delete_message_hours}
-            onChange={(e) => setConfig((prev) => ({ ...prev, delete_message_hours: Number(e.target.value || 0) }))}
+            onChange={(v) => setCfg({ action: v })}
+            options={[
+              { value: "kick", label: "Kick", description: "Remove them; they can rejoin", icon: LogOutIcon, tone: "warning" },
+              { value: "ban", label: "Ban", description: "Permanent, with native message purge", icon: BanIcon, tone: "danger" },
+            ]}
           />
-        </label>
+          {config.action === "kick" && (
+            <p className="mt-4 rounded-xl bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200/90">
+              Kick mode purges by searching every channel the bot can manage. It is best-effort and may miss messages on large servers or hit rate limits. Ban mode uses Discord's native purge, which is more reliable but shows as "Banned" in the audit log.
+            </p>
+          )}
+        </TrapStep>
 
-        <label className="space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Delete Triggering Message</span>
-          <select
-            value={config.delete_trigger_message ? "1" : "0"}
-            onChange={(e) => setConfig((prev) => ({ ...prev, delete_trigger_message: e.target.value === "1" }))}
-            className="h-10 w-full rounded-md border border-[#1E1F22] bg-[#1f2023] px-3 text-sm outline-none transition focus:border-white/30 text-discord-text"
-          >
-            <option value="1">Delete it</option>
-            <option value="0">Leave it</option>
-          </select>
-        </label>
+        <TrapStep n={3} title="Clean up" description="How much of their activity is removed.">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <RangeField label="Purge their messages from the last" hint="0 keeps everything" min={0} max={168} value={config.delete_message_hours} unit="hours" onChange={(v) => setCfg({ delete_message_hours: v })} />
+            <SwitchRow title="Delete the triggering message" description="Remove the message that tripped the trap" checked={config.delete_trigger_message} onChange={(v) => setCfg({ delete_trigger_message: v })} />
+          </div>
+        </TrapStep>
 
-        <label className="space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Log Channel (optional)</span>
-          <ChannelSelect
-            guildId={guildId}
-            value={config.log_channel_id || ""}
-            onChange={(val) => setConfig((prev) => ({ ...prev, log_channel_id: val || null }))}
-            placeholder="No logging channel..."
-          />
-        </label>
-
-        <label className="space-y-2 md:col-span-2 xl:col-span-3">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Trap Channels</span>
-          <ChannelMultiSelect
-            guildId={guildId}
-            value={config.channel_ids}
-            onChange={(ids) => setConfig((prev) => ({ ...prev, channel_ids: ids }))}
-            types={[0, 2, 5, 13, 15]}
-            placeholder="Select one or more channels to trap..."
-          />
-        </label>
-
-        <label className="space-y-2 md:col-span-2 xl:col-span-3">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">
-            Exempt Roles <span className="normal-case text-[10px] text-discord-text-muted">(server admins are always exempt automatically)</span>
-          </span>
-          <RoleMultiSelect
-            guildId={guildId}
-            value={config.exempt_role_ids}
-            onChange={(ids) => setConfig((prev) => ({ ...prev, exempt_role_ids: ids }))}
-          />
-        </label>
-
-        <label className="space-y-2 md:col-span-2 xl:col-span-3">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Reason (shown in audit log)</span>
-          <Textarea
-            value={config.reason}
-            onChange={(e) => setConfig((prev) => ({ ...prev, reason: e.target.value }))}
-            rows={2}
-          />
-        </label>
+        <TrapStep n={4} title="Safety & logging" description="Server admins are always exempt automatically.">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-foreground">Exempt roles</label>
+              <RoleMultiSelect guildId={guildId} value={config.exempt_role_ids} onChange={(ids) => setCfg({ exempt_role_ids: ids })} />
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-medium text-foreground">Log channel <span className="font-normal text-muted-foreground">(optional)</span></label>
+              <ChannelSelect guildId={guildId} value={config.log_channel_id || ""} onChange={(val) => setCfg({ log_channel_id: val || null })} placeholder="No logging channel..." />
+            </div>
+            <div className="lg:col-span-2">
+              <label className="mb-2 block text-sm font-medium text-foreground">Reason <span className="font-normal text-muted-foreground">(shown in the audit log)</span></label>
+              <Textarea value={config.reason} onChange={(e) => setCfg({ reason: e.target.value })} rows={2} />
+            </div>
+          </div>
+        </TrapStep>
       </div>
 
-      {config.action === "kick" && (
-        <div className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 p-4 text-xs text-discord-text-muted">
-          Kick mode purges messages by searching every channel the bot can manage — this is best-effort and may miss
-          some messages on large servers or hit rate limits. Ban mode uses Discord's native purge-on-ban, which is
-          more reliable but shows as &quot;Banned&quot; in the audit log instead of &quot;Kicked&quot;.
-        </div>
-      )}
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={saveConfig} />
+    </div>
+  );
+}
+
+function TrapStep({ n, title, description, children }: { n: number; title: string; description: string; children: React.ReactNode }) {
+  return (
+    <div className="relative">
+      <span className="absolute -left-12 top-5 hidden h-10 w-10 items-center justify-center rounded-full bg-white text-sm font-bold text-neutral-900 ring-4 ring-background md:flex">{n}</span>
+      <section className="rounded-2xl border border-white/[0.06] bg-card p-5 sm:p-6">
+        <h3 className="text-base font-semibold tracking-tight text-white">{title}</h3>
+        <p className="mb-5 mt-0.5 text-sm text-muted-foreground">{description}</p>
+        {children}
+      </section>
     </div>
   );
 }

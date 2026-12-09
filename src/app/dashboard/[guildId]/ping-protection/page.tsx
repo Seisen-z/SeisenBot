@@ -8,10 +8,10 @@ import { fetchApi } from "@/lib/api";
 import { toDashboardErrorState, type DashboardErrorState } from "@/lib/dashboard-errors";
 import { useToast } from "@/components/ui/toast";
 import { RoleMultiSelect, ChannelMultiSelect, ChannelSelect } from "@/components/ui/discord-selects";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, SettingCard, SaveBar, SwitchRow } from "@/components/ui/kit";
 import { DashboardErrorBanner } from "@/components/ui/dashboard-error-banner";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { AtSignIcon, PlusIcon, XIcon } from "lucide-react";
+import { AtSignIcon, PlusIcon, XIcon, UserRoundCheckIcon, BellIcon, ShieldCheckIcon } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -79,33 +79,30 @@ function UserIdInput({ values, onChange }: { values: string[]; onChange: (v: str
 
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-discord-text-muted">Protected User IDs</label>
-      <p className="mb-2 text-xs text-discord-text-muted/70">
-        Anyone who @mentions one of these users will be warned. Enable Developer Mode in Discord, then
-        right-click a user and choose "Copy User ID".
-      </p>
-      <div className="flex gap-2 mb-1">
+      <label className="mb-1 block text-sm font-medium text-foreground">Protected members <span className="font-normal text-muted-foreground">(by user ID)</span></label>
+      <p className="mb-3 text-xs text-muted-foreground">Turn on Developer Mode in Discord, right-click a member and choose "Copy User ID".</p>
+      <div className="flex gap-2">
         <Input
           value={draft}
           onChange={(e) => { setDraft(e.target.value); setError(""); }}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
-          placeholder="e.g. 123456789012345678"
-          className="font-mono text-xs"
+          placeholder="123456789012345678"
+          className="font-mono"
         />
-        <Button onClick={add} className="shrink-0 gap-1">
-          <PlusIcon className="h-3.5 w-3.5" /> Add
+        <Button onClick={add} className="h-10 shrink-0 rounded-full px-5">
+          <PlusIcon className="h-4 w-4" /> Add
         </Button>
       </div>
-      {error && <p className="mb-2 text-xs text-red-400">{error}</p>}
+      {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
       {values.length > 0 && (
-        <div className="space-y-1 mt-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           {values.map((v) => (
-            <div key={v} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs text-discord-text">
-              <span className="truncate">{v}</span>
-              <button onClick={() => onChange(values.filter((x) => x !== v))} className="text-discord-text-muted hover:text-red-400 shrink-0">
+            <span key={v} className="inline-flex items-center gap-2 rounded-full bg-white/[0.08] py-1 pl-3 pr-1.5 font-mono text-xs text-slate-200">
+              {v}
+              <button onClick={() => onChange(values.filter((x) => x !== v))} className="flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-white/15 hover:text-white">
                 <XIcon className="h-3 w-3" />
               </button>
-            </div>
+            </span>
           ))}
         </div>
       )}
@@ -117,8 +114,8 @@ function UserIdInput({ values, onChange }: { values: string[]; onChange: (v: str
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6 space-y-4">
-      <h2 className="text-base font-bold text-white">{title}</h2>
+    <div className="rounded-xl border border-border bg-[#15171c] p-6 space-y-4">
+      <h2 className="text-base font-semibold text-white">{title}</h2>
       {children}
     </div>
   );
@@ -195,36 +192,19 @@ export default function PingProtectionPage({ params }: { params: Promise<{ guild
     setConfig((prev) => ({ ...prev, [key]: value }));
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      {/* ── Hero ── */}
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-28">
+      <StatusBanner
         icon={AtSignIcon}
+        active={config.enabled}
         title="Ping Protection"
-        subtitle="Warn members who @mention server admins or specific protected users. Configure who's protected, exemptions, and the warning message."
-        stats={[
-          { label: "Status", value: config.enabled ? "Active" : "Disabled" },
-          { label: "Protect Admins", value: config.protect_admins ? "Yes" : "No" },
-          { label: "Protected Users", value: config.protected_user_ids.length },
-          { label: "Protected Roles", value: config.protected_role_ids.length },
-        ]}
-        actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            {lastLoadedAt && (
-              <span className="text-xs text-discord-text-muted">
-                Loaded {new Date().getTime() - lastLoadedAt.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
-            </Button>
-          </div>
-        }
-      />
+        description="Warns members who @mention server admins or other protected people, so staff aren't spammed."
+        onToggle={(v) => update("enabled", v)}
+      >
+        <Readout label="Admins protected" value={config.protect_admins ? "Yes" : "No"} />
+        <Readout label="Protected members" value={config.protected_user_ids.length} />
+        <Readout label="Protected roles" value={config.protected_role_ids.length} />
+        <Readout label="Exemptions" value={config.exempt_role_ids.length + config.exempt_channel_ids.length} />
+      </StatusBanner>
 
       {loadError && (
         <DashboardErrorBanner
@@ -235,122 +215,52 @@ export default function PingProtectionPage({ params }: { params: Promise<{ guild
         />
       )}
 
-      {/* ── General Settings ── */}
-      <Section title="General Settings">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              checked={config.enabled}
-              onChange={(e) => update("enabled", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-            />
-            Enable Ping Protection
-          </label>
-
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              checked={config.protect_admins}
-              onChange={(e) => update("protect_admins", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-            />
-            Protect all server administrators
-          </label>
-
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              checked={config.delete_message}
-              onChange={(e) => update("delete_message", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-            />
-            Delete the message that pinged them
-          </label>
-
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              checked={config.dm_user_on_warn}
-              onChange={(e) => update("dm_user_on_warn", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-            />
-            DM user with the warning
-          </label>
-        </div>
-
-        {/* Log channel */}
-        <div>
-          <label className="mb-2 block text-sm font-medium text-discord-text-muted">
-            Log Channel <span className="text-discord-text-muted/60 font-normal">(optional)</span>
-          </label>
-          <ChannelSelect
-            guildId={guildId}
-            value={config.log_channel_id}
-            onChange={(id) => update("log_channel_id", id)}
-            placeholder="Select a channel for warning logs…"
-          />
-        </div>
-
-        {/* Warn message */}
-        {config.dm_user_on_warn && (
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Warning Message</label>
-            <Textarea
-              value={config.warn_message}
-              onChange={(e) => update("warn_message", e.target.value)}
-              rows={2}
-              placeholder="Message DM'd to the user when they ping a protected user…"
-            />
+      <div className="grid gap-6 xl:grid-cols-12">
+        <SettingCard className="xl:col-span-5" icon={UserRoundCheckIcon} title="Who is protected" description="Pinging any of these triggers a warning.">
+          <div className="space-y-5">
+            <SwitchRow title="All server administrators" description="Anyone with the Administrator permission" checked={config.protect_admins} onChange={(v) => update("protect_admins", v)} />
+            <div>
+              <label className="mb-2 block text-sm font-medium text-foreground">Protected roles <span className="font-normal text-muted-foreground">(e.g. Staff)</span></label>
+              <RoleMultiSelect guildId={guildId} value={config.protected_role_ids} onChange={(ids) => update("protected_role_ids", ids)} />
+            </div>
+            <UserIdInput values={config.protected_user_ids} onChange={(v) => update("protected_user_ids", v)} />
           </div>
-        )}
-      </Section>
+        </SettingCard>
 
-      {/* ── Protected Users & Roles ── */}
-      <Section title="Protected Users & Roles">
-        <p className="text-xs text-discord-text-muted/70 -mt-2">
-          In addition to (or instead of) administrators, protect specific users by ID or anyone holding a
-          specific role — e.g. a "Staff" role.
-        </p>
-        <UserIdInput
-          values={config.protected_user_ids}
-          onChange={(v) => update("protected_user_ids", v)}
-        />
-        <div>
-          <label className="mb-2 block text-sm font-medium text-discord-text-muted">Protected Roles</label>
-          <RoleMultiSelect
-            guildId={guildId}
-            value={config.protected_role_ids}
-            onChange={(ids) => update("protected_role_ids", ids)}
-          />
-        </div>
-      </Section>
+        <div className="space-y-6 xl:col-span-7">
+          <SettingCard icon={BellIcon} title="When someone pings them" description="What the bot does in response.">
+            <div className="grid gap-3 md:grid-cols-2">
+              <SwitchRow title="Delete the message" description="Remove the ping" checked={config.delete_message} onChange={(v) => update("delete_message", v)} />
+              <SwitchRow title="DM a warning" description="Tell the member why" checked={config.dm_user_on_warn} onChange={(v) => update("dm_user_on_warn", v)} />
+            </div>
+            {config.dm_user_on_warn && (
+              <div className="mt-4">
+                <label className="mb-2 block text-sm font-medium text-foreground">Warning message</label>
+                <Textarea value={config.warn_message} onChange={(e) => update("warn_message", e.target.value)} rows={3} placeholder="Message DM'd to the member..." />
+              </div>
+            )}
+            <div className="mt-4">
+              <label className="mb-2 block text-sm font-medium text-foreground">Log channel <span className="font-normal text-muted-foreground">(optional)</span></label>
+              <ChannelSelect guildId={guildId} value={config.log_channel_id} onChange={(id) => update("log_channel_id", id)} placeholder="Where warnings are logged..." />
+            </div>
+          </SettingCard>
 
-      {/* ── Exemptions ── */}
-      <Section title="Exemptions">
-        <p className="text-xs text-discord-text-muted/70 -mt-2">
-          Users with any exempt role, or messages posted in any exempt channel, will never be warned for
-          pinging a protected user (e.g. allow moderators to ping admins freely).
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Exempt Roles</label>
-            <RoleMultiSelect
-              guildId={guildId}
-              value={config.exempt_role_ids}
-              onChange={(ids) => update("exempt_role_ids", ids)}
-            />
-          </div>
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Exempt Channels</label>
-            <ChannelMultiSelect
-              guildId={guildId}
-              value={config.exempt_channel_ids}
-              onChange={(ids) => update("exempt_channel_ids", ids)}
-            />
-          </div>
+          <SettingCard icon={ShieldCheckIcon} title="Exemptions" description="These can ping protected people freely, e.g. moderators.">
+            <div className="grid gap-5 md:grid-cols-2">
+              <div>
+                <label className="mb-2 block text-sm font-medium text-foreground">Roles</label>
+                <RoleMultiSelect guildId={guildId} value={config.exempt_role_ids} onChange={(ids) => update("exempt_role_ids", ids)} />
+              </div>
+              <div>
+                <label className="mb-2 block text-sm font-medium text-foreground">Channels</label>
+                <ChannelMultiSelect guildId={guildId} value={config.exempt_channel_ids} onChange={(ids) => update("exempt_channel_ids", ids)} />
+              </div>
+            </div>
+          </SettingCard>
         </div>
-      </Section>
+      </div>
+
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} />
     </div>
   );
 }

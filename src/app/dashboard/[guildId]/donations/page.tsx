@@ -7,8 +7,8 @@ import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleSelect } from "@/components/ui/discord-selects";
 import { Input } from "@/components/ui/input";
 import { AdvancedEmbedEditor } from "@/components/ui/embed-editor";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
-import { Heart } from "lucide-react";
+import { StatusBanner, Readout, SettingCard, SwitchRow, UnderlineTabs, SaveBar } from "@/components/ui/kit";
+import { Heart, HeartIcon, MessageSquareIcon, SlidersHorizontalIcon, UsersIcon, SendIcon, HashIcon, CoinsIcon, BellIcon, CrownIcon } from "lucide-react";
 
 interface DonationSettings {
   enabled: boolean;
@@ -44,7 +44,7 @@ interface DonationsResponse {
   paypal: { configured: boolean; sandbox: boolean };
 }
 
-const LABEL = "mb-2 block text-xs font-semibold text-discord-text-muted uppercase tracking-wide";
+const LABEL = "mb-2 block text-sm font-medium text-foreground";
 
 export default function DonationsPage({ params }: { params: Promise<{ guildId: string }> }) {
   const { guildId } = use(params);
@@ -98,7 +98,7 @@ export default function DonationsPage({ params }: { params: Promise<{ guildId: s
   }, [settings, guildId]);
 
   if (!settings) {
-    return <div className="glass-card rounded-3xl p-6 text-discord-text-muted">Loading...</div>;
+    return <div className="glass-card rounded-xl p-6 text-muted-foreground">Loading...</div>;
   }
 
   const update = <K extends keyof DonationSettings>(key: K, val: DonationSettings[K]) =>
@@ -161,183 +161,134 @@ export default function DonationsPage({ params }: { params: Promise<{ guildId: s
 
   const live = !!settings.message_id;
 
+  const [tab, setTab] = useState<"panel" | "rules" | "donors">("panel");
+  const paypalLabel = !paypal?.configured ? "Not configured" : paypal.sandbox ? "Sandbox" : "Live";
+
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-28">
+      <StatusBanner
         icon={Heart}
+        active={settings.enabled}
         title="Donations"
-        subtitle="PayPal donation panel. Members donate any amount between your minimum and maximum, and can get a donor role."
-        stats={[
-          { label: "Total Raised", value: `€${stats?.total_raised ?? "0.00"}` },
-          { label: "Donations", value: stats?.donation_count ?? 0 },
-          { label: "Donors", value: stats?.donor_count ?? 0 },
-          {
-            label: "PayPal",
-            value: !paypal?.configured ? "Not configured" : paypal.sandbox ? "Sandbox (test)" : "Live",
-          },
-        ]}
-        actions={
-          <>
-            {autoState !== "idle" && (
-              <span className={`text-xs ${autoState === "error" ? "text-red-400" : "text-green-400"}`}>
-                {autoState === "saving" ? "Saving..." : autoState === "saved" ? "All changes saved" : "Auto-save failed"}
-              </span>
-            )}
-            <Button variant="outline" size="sm" onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
-            </Button>
-            <Button variant="discord" size="sm" onClick={handlePublish} disabled={publishing}>
-              {publishing ? "Publishing..." : live ? "Update Live Panel" : "Post Panel"}
-            </Button>
-          </>
-        }
-      />
+        description="A PayPal donation panel. Members give any amount between your limits and can earn a donor role."
+        onToggle={(v) => update("enabled", v)}
+      >
+        <Readout label="Total raised" value={`€${stats?.total_raised ?? "0.00"}`} />
+        <Readout label="Donations / donors" value={`${stats?.donation_count ?? 0} / ${stats?.donor_count ?? 0}`} />
+        <Readout label="PayPal" value={paypalLabel} />
+        <Readout label="Panel" value={live ? "Live" : "Not posted"} />
+      </StatusBanner>
 
-      <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6">
-        <h3 className="mb-4 text-xs font-bold text-discord-text-muted uppercase tracking-wide">Amount Limits (EUR)</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label className={LABEL}>Minimum (at least 1)</label>
-            <Input
-              type="number"
-              min={1}
-              step="0.5"
-              value={settings.min_amount}
-              onChange={(e) => update("min_amount", toNumber(e.target.value))}
-            />
-          </div>
-          <div>
-            <label className={LABEL}>Maximum (empty or 0 = no limit)</label>
-            <Input
-              type="number"
-              min={0}
-              step="1"
-              value={settings.max_amount || ""}
-              placeholder="No maximum"
-              onChange={(e) => update("max_amount", toNumber(e.target.value))}
-            />
-          </div>
-        </div>
-        <p className="mt-2 text-[10px] text-discord-text-muted">
-          Limits apply as soon as they are saved (changes auto-save). Donors see them in the amount pop-up.
-        </p>
-      </div>
-
-      <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6">
-        <h3 className="mb-4 text-xs font-bold text-discord-text-muted uppercase tracking-wide">Channels & Behaviour</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label className={LABEL}>Panel Channel</label>
-            <ChannelSelect
-              guildId={guildId}
-              value={settings.channel_id || ""}
-              onChange={(id) => update("channel_id", id)}
-              placeholder="Post donation panel in..."
-            />
-          </div>
-          <div>
-            <label className={LABEL}>Thank-you Channel (default: panel channel)</label>
-            <ChannelSelect
-              guildId={guildId}
-              value={settings.announce_channel_id || ""}
-              onChange={(id) => update("announce_channel_id", id)}
-              placeholder="Announce donations in..."
-            />
-          </div>
-          <div>
-            <label className={LABEL}>Button Label</label>
-            <Input
-              value={settings.button_label || ""}
-              onChange={(e) => update("button_label", e.target.value)}
-              placeholder="Donate"
-            />
-          </div>
-          <div className="flex flex-col justify-end gap-2 text-sm text-discord-text">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={settings.enabled} onChange={(e) => update("enabled", e.target.checked)} />
-              Donations enabled
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={settings.announce} onChange={(e) => update("announce", e.target.checked)} />
-              Announce donations in the thank-you channel
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={settings.dm_thanks} onChange={(e) => update("dm_thanks", e.target.checked)} />
-              DM the donor a thank-you
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={settings.bump_panel} onChange={(e) => update("bump_panel", e.target.checked)} />
-              Keep panel at the bottom (re-post it under each thank-you)
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6">
-        <h3 className="mb-4 text-xs font-bold text-discord-text-muted uppercase tracking-wide">Donor Role</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label className={LABEL}>Role given to donors</label>
-            <RoleSelect
-              guildId={guildId}
-              value={settings.donor_role_id || ""}
-              onChange={(id) => update("donor_role_id", id)}
-              placeholder="No role"
-            />
-          </div>
-          <div>
-            <label className={LABEL}>Total donated needed (EUR, 0 = any donation)</label>
-            <Input
-              type="number"
-              min={0}
-              step="1"
-              value={settings.role_min_total || ""}
-              placeholder="0"
-              onChange={(e) => update("role_min_total", toNumber(e.target.value))}
-            />
-          </div>
-        </div>
-        <p className="mt-2 text-[10px] text-discord-text-muted">
-          The bot&apos;s role must sit above the donor role in the role list. The threshold counts everything a member has
-          donated in total.
-        </p>
-      </div>
-
-      <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6">
-        <h3 className="mb-4 text-xs font-bold text-discord-text-muted uppercase tracking-wide">Panel Message</h3>
-        <AdvancedEmbedEditor
-          config={{
-            title: settings.title,
-            description: settings.description,
-            color: settings.embed_color ?? "",
-            thumbnail_url: settings.embed_thumbnail || "",
-            image_url: settings.embed_image || "",
-            footer: settings.embed_footer ?? "",
-          }}
-          onChange={(k, val) => {
-            if (k === "title") update("title", val);
-            else if (k === "description") update("description", val);
-            else if (k === "color") update("embed_color", val);
-            else if (k === "thumbnail_url") update("embed_thumbnail", val);
-            else if (k === "image_url") update("embed_image", val);
-            else if (k === "footer") update("embed_footer", val);
-          }}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <UnderlineTabs
+          className="min-w-[280px] flex-1"
+          value={tab}
+          onChange={setTab}
+          tabs={[{ value: "panel", label: "Panel", icon: MessageSquareIcon }, { value: "rules", label: "Amounts & behaviour", icon: SlidersHorizontalIcon }, { value: "donors", label: "Donors", icon: UsersIcon }]}
         />
+        <div className="flex items-center gap-3 pb-2">
+          {autoState !== "idle" && <span className={`text-xs ${autoState === "error" ? "text-rose-400" : "text-muted-foreground"}`}>{autoState === "saving" ? "Saving..." : autoState === "saved" ? "All changes saved" : "Auto-save failed"}</span>}
+          <Button size="sm" className="rounded-full" onClick={handlePublish} disabled={publishing}>
+            <SendIcon className="mr-1.5 h-3.5 w-3.5" /> {publishing ? "Publishing..." : live ? "Update live panel" : "Post panel"}
+          </Button>
+        </div>
       </div>
 
-      {stats && stats.recent.length > 0 && (
-        <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6">
-          <h3 className="mb-4 text-xs font-bold text-discord-text-muted uppercase tracking-wide">Recent Donations</h3>
-          <div className="flex flex-col gap-2 text-sm">
-            {stats.recent.map((d, i) => (
-              <div key={i} className="flex items-center justify-between rounded-lg bg-[#1E1F22] px-3 py-2">
-                <span className="font-mono text-discord-text-muted">{d.user_id}</span>
-                <span className="font-semibold text-white">€{d.amount}</span>
+      {tab === "panel" && (
+        <>
+          <SettingCard icon={HashIcon} title="Where" description="Panel placement and button text.">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div>
+                <label className={LABEL}>Panel channel</label>
+                <ChannelSelect guildId={guildId} value={settings.channel_id || ""} onChange={(id) => update("channel_id", id)} placeholder="Post donation panel in..." />
               </div>
-            ))}
-          </div>
+              <div>
+                <label className={LABEL}>Thank-you channel</label>
+                <ChannelSelect guildId={guildId} value={settings.announce_channel_id || ""} onChange={(id) => update("announce_channel_id", id)} placeholder="Defaults to panel channel" />
+              </div>
+              <div>
+                <label className={LABEL}>Button label</label>
+                <Input value={settings.button_label || ""} onChange={(e) => update("button_label", e.target.value)} placeholder="Donate" />
+              </div>
+            </div>
+          </SettingCard>
+          <AdvancedEmbedEditor
+            config={{
+              title: settings.title,
+              description: settings.description,
+              color: settings.embed_color ?? "",
+              thumbnail_url: settings.embed_thumbnail || "",
+              image_url: settings.embed_image || "",
+              footer: settings.embed_footer ?? "",
+            }}
+            onChange={(k, val) => {
+              if (k === "title") update("title", val);
+              else if (k === "description") update("description", val);
+              else if (k === "color") update("embed_color", val);
+              else if (k === "thumbnail_url") update("embed_thumbnail", val);
+              else if (k === "image_url") update("embed_image", val);
+              else if (k === "footer") update("embed_footer", val);
+            }}
+          />
+        </>
+      )}
+
+      {tab === "rules" && (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <SettingCard icon={CoinsIcon} title="Amount limits (EUR)" description="Donors see these in the amount pop-up. Changes apply as soon as they auto-save.">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={LABEL}>Minimum (at least 1)</label>
+                <Input type="number" min={1} step="0.5" value={settings.min_amount} onChange={(e) => update("min_amount", toNumber(e.target.value))} />
+              </div>
+              <div>
+                <label className={LABEL}>Maximum (0 = none)</label>
+                <Input type="number" min={0} step="1" value={settings.max_amount || ""} placeholder="No maximum" onChange={(e) => update("max_amount", toNumber(e.target.value))} />
+              </div>
+            </div>
+          </SettingCard>
+          <SettingCard icon={BellIcon} title="Behaviour" description="What happens after someone donates.">
+            <div className="space-y-3">
+              <SwitchRow title="Announce donations" description="Post in the thank-you channel" checked={settings.announce} onChange={(v) => update("announce", v)} />
+              <SwitchRow title="DM a thank-you" description="Send the donor a private message" checked={settings.dm_thanks} onChange={(v) => update("dm_thanks", v)} />
+              <SwitchRow title="Keep panel at the bottom" description="Re-post it under each thank-you" checked={settings.bump_panel} onChange={(v) => update("bump_panel", v)} />
+            </div>
+          </SettingCard>
         </div>
       )}
+
+      {tab === "donors" && (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <SettingCard icon={CrownIcon} title="Donor role" description="The bot's role must sit above this role in the role list.">
+            <div className="space-y-4">
+              <div>
+                <label className={LABEL}>Role given to donors</label>
+                <RoleSelect guildId={guildId} value={settings.donor_role_id || ""} onChange={(id) => update("donor_role_id", id)} placeholder="No role" />
+              </div>
+              <div>
+                <label className={LABEL}>Total donated needed (EUR, 0 = any)</label>
+                <Input type="number" min={0} step="1" value={settings.role_min_total || ""} placeholder="0" onChange={(e) => update("role_min_total", toNumber(e.target.value))} />
+              </div>
+            </div>
+          </SettingCard>
+          <SettingCard icon={HeartIcon} title="Recent donations">
+            {stats && stats.recent.length > 0 ? (
+              <ul className="space-y-2">
+                {stats.recent.map((d, i) => (
+                  <li key={i} className="flex items-center justify-between rounded-xl bg-white/[0.045] px-4 py-3 text-sm">
+                    <span className="font-mono text-muted-foreground">{d.user_id}</span>
+                    <span className="font-semibold text-white">€{d.amount}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-8 text-center text-sm text-muted-foreground">No donations yet.</p>
+            )}
+          </SettingCard>
+        </div>
+      )}
+
+      <SaveBar saving={saving} lastSaved={null} onSave={handleSave} />
     </div>
   );
 }

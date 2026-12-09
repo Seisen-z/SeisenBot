@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { RoleMultiSelect, GUILD_RESOURCE_REFRESH_EVENT } from "@/components/ui/discord-selects";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { PageTitle, StatCard } from "@/components/ui/kit";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
 import {
   ShieldCheckIcon,
@@ -16,6 +16,9 @@ import {
   XIcon,
   CheckSquareIcon,
   SquareIcon,
+  LayersIcon,
+  TerminalIcon,
+  LockIcon,
 } from "lucide-react";
 
 const COMMAND_GROUPS: Record<string, { cmd: string; desc: string }[]> = {
@@ -234,11 +237,11 @@ const isAdminOnly = (cmd: string) => ADMIN_ONLY_ROOTS.has(cmd.split(" ")[0]);
 
 // ─── Role pill colours (cycles through a small palette) ──────────────────────
 const PILL_COLORS = [
-  "bg-[#5865F2]/20 text-[#8b9bff] border-[#5865F2]/30",
-  "bg-[#57F287]/15 text-[#57F287] border-[#57F287]/30",
-  "bg-[#FEE75C]/15 text-[#FEE75C] border-[#FEE75C]/30",
-  "bg-[#EB459E]/15 text-[#EB459E] border-[#EB459E]/30",
-  "bg-[#ED4245]/15 text-[#ED4245] border-[#ED4245]/30",
+  "bg-violet-500/15 text-violet-300 border-transparent",
+  "bg-emerald-500/15 text-emerald-300 border-transparent",
+  "bg-amber-500/15 text-amber-300 border-transparent",
+  "bg-pink-500/15 text-pink-300 border-transparent",
+  "bg-rose-500/15 text-rose-300 border-transparent",
 ];
 
 function RolePills({ roleIds, roleNames }: { roleIds: string[]; roleNames: Record<string, string> }) {
@@ -250,14 +253,14 @@ function RolePills({ roleIds, roleNames }: { roleIds: string[]; roleNames: Recor
       {shown.map((id, i) => (
         <span
           key={id}
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${PILL_COLORS[i % PILL_COLORS.length]}`}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${PILL_COLORS[i % PILL_COLORS.length]}`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />
           {roleNames[id] ?? "Unknown Role"}
         </span>
       ))}
       {extra > 0 && (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-white/5 text-[#B5BAC1] border-white/10">
+        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border bg-white/5 text-[#B5BAC1] border-border">
           +{extra} more
         </span>
       )}
@@ -407,44 +410,35 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
   const hasSelection = selectedCmds.size > 0;
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-6 pb-40">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-40">
+      <PageTitle
         icon={ShieldCheckIcon}
-        title="Command Access Control"
-        subtitle="Select one or more commands and assign roles to them all at once."
-        stats={[
-          { label: "Command Groups", value: Object.keys(COMMAND_GROUPS).length },
-          { label: "Total Commands", value: totalCommands },
-          { label: "Restricted", value: restrictedCommands },
-          { label: "Role Links", value: totalRolesLinked },
-        ]}
+        title="Command access"
+        description="Select commands and choose which roles may run them. Unrestricted commands follow Discord's defaults."
         actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {Date.now() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button
-              onClick={handleSave}
-              disabled={saving}
-              className="bg-[#5865F2] hover:bg-[#4752C4] shadow-md transition-all"
-            >
-              {saving ? "Saving..." : "Save Config"}
-            </Button>
-          </div>
+          <>
+            {lastSaved && !saving && <span className="text-xs text-muted-foreground">Saved {Date.now() - lastSaved.getTime() < 10000 ? "just now" : "recently"}</span>}
+            <Button onClick={handleSave} disabled={saving} size="sm" className="rounded-full">{saving ? "Saving..." : "Save changes"}</Button>
+          </>
         }
       />
 
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Groups" value={Object.keys(COMMAND_GROUPS).length} icon={LayersIcon} />
+        <StatCard label="Commands" value={totalCommands} icon={TerminalIcon} />
+        <StatCard label="Restricted" value={restrictedCommands} icon={LockIcon} />
+        <StatCard label="Role links" value={totalRolesLinked} icon={ShieldCheckIcon} />
+      </div>
+
       {/* Search bar */}
       <div className="relative">
-        <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6b7280] pointer-events-none" />
+        <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6b7280] pointer-events-none" />
         <input
           type="text"
           placeholder="Search commands…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-xl border border-[#2B2D31] bg-[#141518] pl-9 pr-4 py-2.5 text-sm text-white placeholder-[#6b7280] outline-none focus:border-[#5865F2]/60 focus:ring-1 focus:ring-[#5865F2]/30 transition-colors"
+          className="w-full rounded-full border border-white/10 bg-card py-2.5 pl-10 pr-4 text-sm text-white outline-none transition-colors placeholder:text-muted-foreground focus:border-white/30"
         />
         {search && (
           <button
@@ -474,9 +468,9 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
           const catRestricted = cmdList.filter((c) => (commands[c.cmd]?.length || 0) > 0).length;
 
           return (
-            <div key={category} className="rounded-xl border border-[#1E1F22] overflow-hidden">
+            <div key={category} className="rounded-2xl border border-white/[0.06] bg-card overflow-hidden">
               {/* Category header */}
-              <div className="flex items-center gap-3 px-4 py-3 bg-[#141518] border-b border-[#1E1F22]">
+              <div className="flex items-center gap-3 px-4 py-3 border-b border-white/[0.06]">
                 {/* Category select-all checkbox */}
                 <button
                   onClick={() => toggleCategory(cmdList)}
@@ -484,9 +478,9 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
                   title={allSel ? "Deselect all in category" : "Select all in category"}
                 >
                   {allSel ? (
-                    <CheckSquareIcon className="w-4 h-4 text-[#5865F2]" />
+                    <CheckSquareIcon className="w-4 h-4 text-white" />
                   ) : someSel ? (
-                    <CheckSquareIcon className="w-4 h-4 text-[#5865F2]/50" />
+                    <CheckSquareIcon className="w-4 h-4 text-white/50" />
                   ) : (
                     <SquareIcon className="w-4 h-4" />
                   )}
@@ -508,11 +502,11 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
                   ) : (
                     <ChevronDownIcon className="w-4 h-4 text-[#6b7280] shrink-0" />
                   )}
-                  <span className="text-sm font-bold text-white">{category}</span>
+                  <span className="text-sm font-semibold text-white">{category}</span>
                   <span className="text-xs text-[#6b7280] font-normal">
                     {cmdList.length} command{cmdList.length !== 1 ? "s" : ""}
                     {catRestricted > 0 && (
-                      <span className="ml-2 text-[#5865F2]">{catRestricted} restricted</span>
+                      <span className="ml-2 text-amber-300">{catRestricted} restricted</span>
                     )}
                   </span>
                 </button>
@@ -520,7 +514,7 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
 
               {/* Command rows */}
               {!isCollapsed && (
-                <div className="divide-y divide-[#1E1F22]">
+                <div className="divide-y divide-white/[0.05]">
                   {cmdList.map(({ cmd, desc }) => {
                     const isSelected = selectedCmds.has(cmd);
                     const roleIds = commands[cmd] || [];
@@ -532,20 +526,20 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
                         onClick={() => toggleCmd(cmd)}
                         className={`flex items-center gap-4 px-4 py-3 cursor-pointer select-none transition-colors ${
                           isSelected
-                            ? "bg-[#5865F2]/[0.12]"
-                            : "bg-[#1a1b1e] hover:bg-[#1f2125]"
+                            ? "bg-white/[0.09]"
+                            : "hover:bg-white/[0.04]"
                         }`}
                       >
                         {/* Checkbox */}
                         <div
                           className={`shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors ${
                             isSelected
-                              ? "bg-[#5865F2] border-[#5865F2]"
-                              : "border-[#3C3F45] bg-transparent"
+                              ? "bg-white border-white"
+                              : "border-white/25 bg-transparent"
                           }`}
                         >
                           {isSelected && (
-                            <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 10 10">
+                            <svg className="w-2.5 h-2.5 text-neutral-900" fill="none" viewBox="0 0 10 10">
                               <path
                                 d="M1.5 5l2.5 2.5 4.5-4.5"
                                 stroke="currentColor"
@@ -560,7 +554,7 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
                         {/* Command name */}
                         <div className="w-48 shrink-0">
                           <span className={`text-sm font-semibold font-mono ${isSelected ? "text-white" : hasRoles ? "text-white" : "text-[#B5BAC1]"}`}>
-                            <span className="text-[#5865F2]">/</span>{cmd}
+                            <span className="text-muted-foreground">/</span>{cmd}
                           </span>
                         </div>
 
@@ -574,12 +568,12 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
                           {isAdminOnly(cmd) ? (
                             <span
                               title="Hidden from regular members in Discord's command list"
-                              className="inline-flex rounded-full border border-[#ED4245]/30 bg-[#ED4245]/15 px-2 py-0.5 text-[10px] font-semibold text-[#ED4245]"
+                              className="inline-flex rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-300"
                             >
                               Admin only
                             </span>
                           ) : (
-                            <span className="inline-flex rounded-full border border-[#57F287]/30 bg-[#57F287]/15 px-2 py-0.5 text-[10px] font-semibold text-[#57F287]">
+                            <span className="inline-flex rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
                               Public
                             </span>
                           )}
@@ -612,11 +606,11 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
       {/* Sticky bulk action bar — portalled to body so parent transforms don't trap fixed positioning */}
       {hasSelection && typeof document !== "undefined" && createPortal(
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] w-full max-w-2xl px-4">
-          <div className="rounded-2xl border border-[#5865F2]/40 bg-[#1a1b1e]/95 backdrop-blur-md shadow-2xl p-4 flex flex-col gap-3">
+          <div className="rounded-2xl border border-white/15 bg-neutral-900/95 p-4 shadow-2xl flex flex-col gap-3">
             {/* Header row */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#5865F2] text-white text-xs font-bold">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white text-neutral-900 text-xs font-bold">
                   {selectedCmds.size}
                 </span>
                 <span className="text-sm font-semibold text-white">
@@ -635,7 +629,7 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
 
             {/* Role picker */}
             <div onClick={(e) => e.stopPropagation()}>
-              <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[#6b7280]">
+              <label className="mb-1.5 block text-[10px] font-bold text-[#6b7280]">
                 Allowed Roles
               </label>
               <RoleMultiSelect guildId={guildId} value={bulkRoles} onChange={setBulkRoles} />
@@ -645,13 +639,13 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
             <div className="flex gap-2">
               <Button
                 onClick={applyBulkRoles}
-                className="flex-1 bg-[#5865F2] hover:bg-[#4752C4] text-sm font-semibold"
+                className="flex-1 rounded-full text-sm font-semibold"
               >
                 Apply to {selectedCmds.size} command{selectedCmds.size !== 1 ? "s" : ""}
               </Button>
               <Button
                 onClick={clearSelectedRoles}
-                className="bg-[#ED4245]/15 hover:bg-[#ED4245]/25 border border-[#ED4245]/40 text-[#ED4245] text-sm px-4"
+                variant="outline" className="rounded-full px-4 text-sm text-rose-300"
                 title="Remove all roles from selected commands"
               >
                 Clear Roles

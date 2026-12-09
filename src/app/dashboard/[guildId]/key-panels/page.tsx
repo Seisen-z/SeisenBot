@@ -7,8 +7,8 @@ import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleMultiSelect } from "@/components/ui/discord-selects";
 import { Input } from "@/components/ui/input";
 import { AdvancedEmbedEditor } from "@/components/ui/embed-editor";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
-import { Key, PlusIcon, Trash2Icon, LinkIcon, RefreshCwIcon, XIcon } from "lucide-react";
+import { PageTitle, StatCard } from "@/components/ui/kit";
+import { Key, SendIcon, ShieldCheckIcon, PlusIcon, Trash2Icon, LinkIcon, RefreshCwIcon, XIcon } from "lucide-react";
 
 interface KeyPanelConfig {
   channel_id: string;
@@ -261,117 +261,60 @@ export default function KeyPanelsPage({ params }: { params: Promise<{ guildId: s
   const totalPanels = Object.keys(panels).filter(k => !k.startsWith("draft_")).length;
   const draftCount = Object.keys(panels).filter(k => k.startsWith("draft_")).length;
 
+  const isDraftActive = activePanelKey.startsWith("draft_");
+
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-12">
+      <PageTitle
         icon={Key}
-        title="Key Panels"
-        subtitle="Manage secure, ephemeral key generator panels. Create button actions configured with HMAC webhooks and role gates."
-        stats={[
-          { label: "Live Panels", value: totalPanels },
-          { label: "Panel Drafts", value: draftCount },
-          { label: "Target Channel", value: currentPanel.channel_id ? "Selected" : "None" },
-          { label: "Required Roles", value: (currentPanel.required_role_ids || []).length },
-        ]}
+        title="Key panels"
+        description="Button panels that hand out keys privately. Gate them by role and sign requests with an HMAC webhook."
         actions={
-          <div className="flex gap-2 items-center">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400 mr-1">Saved recently</span>
+          <>
+            <Button variant="outline" size="sm" className="rounded-full" onClick={handleSave} disabled={saving}>{saving ? "Saving..." : lastSaved ? "Saved" : "Save drafts"}</Button>
+            {activePanelKey && (
+              <Button size="sm" className="rounded-full" onClick={isDraftActive ? handlePostPanel : handleUpdatePanel} disabled={isDraftActive ? posting : updating}>
+                <SendIcon className="mr-1.5 h-3.5 w-3.5" />
+                {isDraftActive ? (posting ? "Posting..." : "Post to channel") : (updating ? "Updating..." : "Update live panel")}
+              </Button>
             )}
-            <Button variant="outline" onClick={handleSave} disabled={saving} size="sm">
-              {saving ? "Saving..." : "Save Drafts"}
-            </Button>
-            {activePanelKey && !activePanelKey.startsWith("draft_") ? (
-              <Button variant="discord" onClick={handleUpdatePanel} disabled={updating} size="sm">
-                {updating ? "Updating..." : "Update Live Panel"}
-              </Button>
-            ) : activePanelKey ? (
-              <Button variant="discord" onClick={handlePostNow} disabled={posting} size="sm">
-                {posting ? "Posting..." : "Post to Channel"}
-              </Button>
-            ) : null}
-          </div>
+          </>
         }
       />
 
-      <div className="flex gap-6 h-full min-h-[650px] flex-col lg:flex-row">
-        {/* Left sidebar: Panels List */}
-        <div className="w-full lg:w-64 shrink-0 flex flex-col gap-2 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-3 h-fit">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <span className="text-xs font-bold text-discord-text-muted uppercase tracking-wider">Saved Panels</span>
-            <button
-              onClick={addDraftPanel}
-              className="flex items-center gap-1 text-xs text-discord-text-muted hover:text-white bg-[#1E1F22] hover:bg-discord-blurple rounded-md px-2 py-1 transition-all"
-            >
-              <PlusIcon className="w-3.5 h-3.5" /> Add New
-            </button>
-          </div>
+      <div className="grid grid-cols-3 gap-3">
+        <StatCard label="Live panels" value={totalPanels} icon={Key} />
+        <StatCard label="Drafts" value={draftCount} icon={PlusIcon} />
+        <StatCard label="Required roles" value={(currentPanel.required_role_ids || []).length} icon={ShieldCheckIcon} />
+      </div>
 
-          {Object.keys(panels).length === 0 && (
-            <p className="text-xs text-discord-text-muted px-2 py-4 text-center opacity-60">No panels configured.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {Object.entries(panels).map(([key, panel]) => {
+          const on = activePanelKey === key;
+          const isDraft = key.startsWith("draft_");
+          return (
+            <span key={key} className={`group inline-flex items-center rounded-full pl-4 pr-1.5 text-sm transition ${on ? "bg-white text-neutral-900" : "bg-white/[0.07] text-slate-300 hover:bg-white/[0.12]"}`}>
+              <button type="button" onClick={() => setActivePanelKey(key)} className="flex max-w-[220px] items-center gap-2 py-1.5 pr-2">
+                <span className="truncate">{panel.title || "Untitled panel"}</span>
+                {isDraft && <span className={`rounded-full px-1.5 text-[10px] ${on ? "bg-black/10" : "bg-amber-500/15 text-amber-300"}`}>Draft</span>}
+              </button>
+              <button
+                type="button"
+                title={isDraft ? "Remove draft" : "Delete panel"}
+                onClick={(e) => { e.stopPropagation(); if (activePanelKey === key) handleDeletePanel(); else { setActivePanelKey(key); setTimeout(() => handleDeletePanel(), 50); } }}
+                className="flex h-6 w-6 items-center justify-center rounded-full opacity-60 hover:opacity-100"
+              ><XIcon className="h-3.5 w-3.5" /></button>
+            </span>
+          );
+        })}
+        <button type="button" onClick={addDraftPanel} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-white/20 px-3 text-sm text-muted-foreground hover:text-white"><PlusIcon className="h-3.5 w-3.5" /> New panel</button>
+      </div>
+
+      {activePanelKey ? (
+        <div>
+          {!isDraftActive && (
+            <p className="mb-4 flex items-center gap-2 text-xs text-emerald-300"><LinkIcon className="h-3.5 w-3.5" /> Live message <span className="font-mono">{currentPanel.message_id}</span></p>
           )}
-
-          <div className="flex flex-col gap-1 max-h-[350px] lg:max-h-none overflow-y-auto custom-scrollbar">
-            {Object.entries(panels).map(([key, panel]) => {
-              const isDraft = key.startsWith("draft_");
-              const isSelected = activePanelKey === key;
-              return (
-                <div key={key} className="flex items-center group">
-                  <button
-                    onClick={() => setActivePanelKey(key)}
-                    className={`flex-1 text-left text-sm px-3 py-2 rounded-lg transition-all truncate flex items-center gap-2 ${
-                      isSelected
-                        ? "bg-discord-blurple text-white font-medium shadow-md"
-                        : "text-discord-text hover:bg-[#383A40]/70"
-                    }`}
-                  >
-                    <span className="shrink-0">🔑</span>
-                    <span className="truncate">{panel.title || "Untitled Panel"}</span>
-                    {isDraft && (
-                      <span className="ml-auto text-[9px] bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 px-1 rounded uppercase shrink-0">
-                        Draft
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (activePanelKey === key) handleDeletePanel();
-                      else {
-                        setActivePanelKey(key);
-                        setTimeout(() => handleDeletePanel(), 50);
-                      }
-                    }}
-                    className="opacity-0 group-hover:opacity-100 ml-1 text-red-400 hover:text-red-300 p-1.5 rounded transition-all shrink-0"
-                    title={isDraft ? "Remove Draft" : "Delete Panel"}
-                  >
-                    <Trash2Icon className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Right content: Form Editor */}
-        <div className="flex-1 flex flex-col">
-          <div className="flex-1 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-0 relative overflow-hidden flex flex-col min-h-[500px]">
-            {activePanelKey ? (
-              <div className="flex flex-col h-full">
-                <div className="p-6 border-b border-[#1E1F22] flex justify-between items-center bg-[#242529]">
-                  <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                    <span>⚙️</span>
-                    <span>Configuring: {currentPanel.title || "New Key Panel"}</span>
-                  </h2>
-                  {!activePanelKey.startsWith("draft_") && (
-                    <div className="flex items-center gap-2 rounded-lg border border-green-500/20 bg-green-500/5 px-2.5 py-1 text-green-400 text-xs">
-                      <LinkIcon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="font-mono truncate max-w-[120px] lg:max-w-none">Live ID: {currentPanel.message_id}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-6">
                   <AdvancedEmbedEditor
                     config={{
                       title: currentPanel.title,
@@ -390,9 +333,9 @@ export default function KeyPanelsPage({ params }: { params: Promise<{ guildId: s
                       else if (k === "footer") updatePanel("embed_footer", val);
                     }}
                   >
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-b border-[#1E1F22] pb-6 mb-4">
+                    <div className="mb-4 grid grid-cols-1 gap-4 rounded-2xl border border-white/[0.06] bg-card p-5 sm:p-6 md:grid-cols-2">
                       <div>
-                        <label className="mb-2 block text-xs font-semibold text-discord-text-muted uppercase tracking-wide">Target Channel</label>
+                        <label className="mb-2 block text-sm font-medium text-foreground">Target Channel</label>
                         <ChannelSelect
                           guildId={guildId}
                           value={currentPanel.channel_id || ""}
@@ -402,7 +345,7 @@ export default function KeyPanelsPage({ params }: { params: Promise<{ guildId: s
                       </div>
 
                       <div>
-                        <label className="mb-2 block text-xs font-semibold text-discord-text-muted uppercase tracking-wide">Button Label</label>
+                        <label className="mb-2 block text-sm font-medium text-foreground">Button Label</label>
                         <Input
                           value={currentPanel.button_label || ""}
                           onChange={(e) => updatePanel("button_label", e.target.value)}
@@ -411,8 +354,8 @@ export default function KeyPanelsPage({ params }: { params: Promise<{ guildId: s
                       </div>
                     </div>
 
-                    <div className="border-b border-[#1E1F22] pb-6 mb-4">
-                      <label className="mb-2 block text-xs font-semibold text-discord-text-muted uppercase tracking-wide">
+                    <div className="mb-4 rounded-2xl border border-white/[0.06] bg-card p-5 sm:p-6">
+                      <label className="mb-2 block text-sm font-medium text-foreground">
                         Required Roles (Min 1, Max 5)
                       </label>
                       <RoleMultiSelect
@@ -420,18 +363,18 @@ export default function KeyPanelsPage({ params }: { params: Promise<{ guildId: s
                         value={(currentPanel.required_role_ids || []).map(String)}
                         onChange={handleRolesChange}
                       />
-                      <p className="text-[10px] text-discord-text-muted mt-1">
+                      <p className="text-[10px] text-muted-foreground mt-1">
                         Allows users with any of these roles to click the button. Limit: 5 roles max.
                       </p>
                     </div>
 
-                    <div className="pt-4">
-                      <h3 className="mb-4 text-xs font-bold text-discord-text-muted uppercase tracking-wide">
-                        Webhook & Product Settings (Optional Overrides)
+                    <div className="rounded-2xl border border-white/[0.06] bg-card p-5 sm:p-6">
+                      <h3 className="mb-4 text-base font-semibold text-white">
+                        Webhook & product overrides
                       </h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <label className="mb-2 block text-[11px] font-semibold text-discord-text-muted">Product Name Override</label>
+                          <label className="mb-2 block text-[11px] font-semibold text-muted-foreground">Product Name Override</label>
                           <Input
                             value={currentPanel.product_name || ""}
                             onChange={(e) => updatePanel("product_name", e.target.value)}
@@ -440,7 +383,7 @@ export default function KeyPanelsPage({ params }: { params: Promise<{ guildId: s
                         </div>
 
                         <div>
-                          <label className="mb-2 block text-[11px] font-semibold text-discord-text-muted">Webhook URL Override</label>
+                          <label className="mb-2 block text-[11px] font-semibold text-muted-foreground">Webhook URL Override</label>
                           <Input
                             value={currentPanel.webhook_url || ""}
                             onChange={(e) => updatePanel("webhook_url", e.target.value)}
@@ -450,7 +393,7 @@ export default function KeyPanelsPage({ params }: { params: Promise<{ guildId: s
                         </div>
 
                         <div>
-                          <label className="mb-2 block text-[11px] font-semibold text-discord-text-muted">HMAC Secret Override</label>
+                          <label className="mb-2 block text-[11px] font-semibold text-muted-foreground">HMAC Secret Override</label>
                           <Input
                             value={currentPanel.webhook_secret || ""}
                             onChange={(e) => updatePanel("webhook_secret", e.target.value)}
@@ -460,7 +403,7 @@ export default function KeyPanelsPage({ params }: { params: Promise<{ guildId: s
                         </div>
 
                         <div>
-                          <label className="mb-2 block text-[11px] font-semibold text-discord-text-muted">HMAC Header Name Override</label>
+                          <label className="mb-2 block text-[11px] font-semibold text-muted-foreground">HMAC Header Name Override</label>
                           <Input
                             value={currentPanel.webhook_hmac_header || ""}
                             onChange={(e) => updatePanel("webhook_hmac_header", e.target.value)}
@@ -468,48 +411,22 @@ export default function KeyPanelsPage({ params }: { params: Promise<{ guildId: s
                           />
                         </div>
                       </div>
-                      <p className="text-[10px] text-discord-text-muted mt-2">
+                      <p className="text-[10px] text-muted-foreground mt-2">
                         💡 Leave overrides empty to fall back to the bot's default webhook configuration configured in `.env`.
                       </p>
                     </div>
                   </AdvancedEmbedEditor>
-
-                  <div className="flex gap-3 justify-end mt-8 border-t border-[#1E1F22] pt-6">
-                    <Button variant="outline" className="border-red-500/20 hover:bg-red-500/5 text-red-400" onClick={handleDeletePanel}>
-                      <Trash2Icon className="w-3.5 h-3.5 mr-1.5" />
-                      {activePanelKey.startsWith("draft_") ? "Discard Draft" : "Delete Panel"}
-                    </Button>
-                    {activePanelKey.startsWith("draft_") ? (
-                      <Button variant="discord" onClick={handlePostPanel} disabled={posting}>
-                        {posting ? "Posting..." : "Post Panel to Discord"}
-                      </Button>
-                    ) : (
-                      <Button variant="discord" onClick={handleUpdatePanel} disabled={updating}>
-                        {updating ? "Updating..." : "Update Live Message"}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="text-discord-text-muted flex h-[500px] flex-col items-center justify-center gap-4">
-                <div className="p-6 rounded-full bg-[#313338] border border-[#1E1F22]">
-                  <Key className="w-12 h-12 text-discord-blurple opacity-40" />
-                </div>
-                <div className="text-center">
-                  <p className="text-lg font-bold text-white">Key Panel Configurator</p>
-                  <p className="text-sm text-discord-text-muted max-w-xs mx-auto mt-1">
-                    Select an existing key panel to edit, or create a new draft to post in your Discord channels.
-                  </p>
-                </div>
-                <Button variant="discord" className="mt-2" onClick={addDraftPanel}>
-                  <PlusIcon className="w-4 h-4 mr-2" /> Add Key Panel
-                </Button>
-              </div>
-            )}
-          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-white/10 py-24 text-center">
+          <Key className="h-10 w-10 text-slate-500" />
+          <div>
+            <p className="text-lg font-semibold text-white">No panel selected</p>
+            <p className="mx-auto max-w-xs text-sm text-muted-foreground">Pick a panel above or create a new draft.</p>
+          </div>
+          <Button className="rounded-full" onClick={addDraftPanel}><PlusIcon className="mr-2 h-4 w-4" /> New panel</Button>
+        </div>
+      )}
     </div>
   );
 

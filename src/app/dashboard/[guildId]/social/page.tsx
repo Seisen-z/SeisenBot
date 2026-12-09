@@ -6,9 +6,9 @@ import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleSelect } from "@/components/ui/discord-selects";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, SettingCard, OptionTiles, SaveBar } from "@/components/ui/kit";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { BellRingIcon, PlusIcon, RssIcon, Trash2Icon } from "lucide-react";
+import { BellRingIcon, PlusIcon, RssIcon, Trash2Icon, PlayIcon, MusicIcon, HashIcon, FlaskConicalIcon } from "lucide-react";
 
 type SocialPlatform = "youtube" | "tiktok" | "rss";
 
@@ -359,9 +359,9 @@ export default function SocialNotificationsPage({ params }: { params: Promise<{ 
 
   const statusDotClass = useMemo(() => {
     if (healthLoading) return "bg-slate-400";
-    if (health?.loop_healthy) return "bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.75)]";
-    if (health?.last_error) return "bg-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.75)]";
-    return "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]";
+    if (health?.loop_healthy) return "bg-emerald-400";
+    if (health?.last_error) return "bg-rose-400";
+    return "bg-amber-400";
   }, [health, healthLoading]);
 
   const sourcePlaceholder =
@@ -393,241 +393,123 @@ export default function SocialNotificationsPage({ params }: { params: Promise<{ 
     return `${hours}h ${mins % 60}m ago`;
   };
 
-  return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
-        icon={BellRingIcon}
-        title="Social Notifications"
-        subtitle="Watch YouTube/TikTok/RSS feeds and auto-post new uploads into your selected channels."
-        stats={[
-          { label: "Monitors", value: monitors.length },
-          { label: "Enabled", value: enabledCount },
-          { label: "Loop Status", value: statusLabel },
-          { label: "Last Poll", value: formatAge(health?.age_seconds) },
-        ]}
-        actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button
-              variant="outline"
-              onClick={handleTestSource}
-              disabled={
-                testingSource
-                || !activeMonitor
-                || !hasResolvableInput
-              }
-            >
-              {testingSource ? "Testing..." : "Test Source"}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleTestPostToChannel}
-              disabled={
-                postingTest
-                || !activeMonitor
-                || !(activeMonitor.channel_id || "").trim()
-                || !hasResolvableInput
-              }
-            >
-              {postingTest ? "Posting..." : "Test Post"}
-            </Button>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Monitors"}
-            </Button>
-          </div>
-        }
-      />
+  const platformMeta: Record<SocialPlatform, string> = { youtube: "YouTube", tiktok: "TikTok", rss: "RSS / Atom" };
 
-      <div className="rounded-xl border border-[#1E1F22] bg-[#202225]/80 p-4">
-        <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
-          <div className="flex items-center gap-2">
-            <span className={`h-2.5 w-2.5 rounded-full ${statusDotClass}`} />
-            <span className="font-semibold text-white">Monitor Loop: {statusLabel}</span>
-          </div>
-          <span className="text-discord-text-muted">Last Poll: {formatDate(health?.last_poll_finished)}</span>
-          <span className="text-discord-text-muted">Duration: {health?.last_poll_seconds ?? "N/A"}s</span>
-          <span className="text-discord-text-muted">Notifications: {health?.last_notifications ?? 0}</span>
-          <span className="text-discord-text-muted">Enabled: {health?.enabled_monitor_count ?? enabledCount}</span>
-        </div>
-        {health?.last_error && (
-          <p className="mt-2 text-xs text-rose-300">Last Loop Error: {health.last_error}</p>
-        )}
+  return (
+    <div className="flex flex-col gap-6 pb-28">
+      <StatusBanner
+        icon={BellRingIcon}
+        active={!!health?.loop_healthy}
+        title="Social notifications"
+        description="Watch YouTube, TikTok or RSS feeds and post new uploads into a channel."
+        statusLabels={[statusLabel, statusLabel]}
+      >
+        <Readout label="Sources" value={`${enabledCount} / ${monitors.length} on`} />
+        <Readout label="Last poll" value={formatAge(health?.age_seconds)} />
+        <Readout label="Poll took" value={`${health?.last_poll_seconds ?? "N/A"}s`} />
+        <Readout label="Posted last loop" value={health?.last_notifications ?? 0} />
+      </StatusBanner>
+      {health?.last_error && <p className="-mt-3 text-xs text-rose-300">Last loop error: {health.last_error}</p>}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {monitors.map((monitor, idx) => {
+          const label = monitor.name || monitor.source || `${platformMeta[monitor.platform]} source`;
+          const on = idx === activeIdx;
+          return (
+            <button key={`${monitor.platform}-${idx}`} type="button" onClick={() => setActiveIdx(idx)} className={`inline-flex items-center gap-2 rounded-full py-1.5 pl-3 pr-4 text-sm transition ${on ? "bg-white text-neutral-900" : "bg-white/[0.07] text-slate-300 hover:bg-white/[0.12]"}`}>
+              <span className={`h-2 w-2 rounded-full ${monitor.enabled ? "bg-emerald-500" : "bg-slate-500"}`} />
+              <span className="max-w-[200px] truncate">{label}</span>
+              <span className={`text-[11px] ${on ? "text-neutral-600" : "text-muted-foreground"}`}>{platformMeta[monitor.platform]}</span>
+            </button>
+          );
+        })}
+        <button type="button" onClick={addMonitor} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-white/20 px-4 text-sm text-muted-foreground hover:text-white"><PlusIcon className="h-3.5 w-3.5" /> Add source</button>
       </div>
 
-      <div className="flex gap-6 h-[calc(100vh-220px)] min-h-[500px]">
-        <div className="w-72 shrink-0 flex flex-col gap-2 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-3 overflow-y-auto">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <span className="text-xs font-bold text-discord-text-muted uppercase tracking-wider">Sources</span>
-            <button
-              onClick={addMonitor}
-              className="flex items-center gap-1 rounded-md bg-[#1E1F22] px-2 py-1 text-xs text-discord-text-muted transition hover:bg-white/15 hover:text-white"
-            >
-              <PlusIcon className="w-3 h-3" /> Add
+      {activeMonitor ? (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          <div className="space-y-6 xl:col-span-7">
+            <SettingCard icon={RssIcon} title="Source" description="What to watch." aside={<Switch checked={activeMonitor.enabled} onChange={(v) => updateMonitor("enabled", v)} />}>
+              <div className="space-y-4">
+                <OptionTiles<SocialPlatform>
+                  columns={3}
+                  value={activeMonitor.platform}
+                  onChange={(v) => updateMonitor("platform", v)}
+                  options={[
+                    { value: "youtube", label: "YouTube", icon: PlayIcon, tone: "danger" },
+                    { value: "tiktok", label: "TikTok", icon: MusicIcon },
+                    { value: "rss", label: "RSS / Atom", icon: RssIcon, tone: "warning" },
+                  ]}
+                />
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-white">Display name</label>
+                  <Input value={activeMonitor.name || ""} onChange={(e) => updateMonitor("name", e.target.value)} placeholder="e.g. SeisenHub YouTube" />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-white">Source</label>
+                  <Input value={activeMonitor.source} onChange={(e) => updateMonitor("source", e.target.value)} placeholder={sourcePlaceholder} />
+                </div>
+              </div>
+            </SettingCard>
+
+            <SettingCard icon={HashIcon} title="Delivery" description="Where new posts appear.">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-white">Channel</label>
+                  <ChannelSelect guildId={guildId} value={activeMonitor.channel_id || ""} onChange={(id) => updateMonitor("channel_id", id)} placeholder="Select channel..." />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-white">Ping role <span className="font-normal text-muted-foreground">(optional)</span></label>
+                  <RoleSelect guildId={guildId} value={activeMonitor.role_id || ""} onChange={(id) => updateMonitor("role_id", id)} placeholder="No ping role" />
+                </div>
+              </div>
+            </SettingCard>
+
+            <button type="button" onClick={() => removeMonitor(activeIdx)} className="inline-flex items-center gap-2 text-sm text-rose-400 hover:text-rose-300">
+              <Trash2Icon className="h-4 w-4" /> Remove this source
             </button>
           </div>
 
-          {monitors.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-8 text-center opacity-60">
-              <RssIcon className="w-8 h-8 mb-2 text-discord-text-muted" />
-              <p className="text-xs text-discord-text-muted">No social monitors yet.<br />Click Add to begin.</p>
-            </div>
-          )}
-
-          {monitors.map((monitor, idx) => {
-            const label = monitor.name || monitor.source || `${monitor.platform.toUpperCase()} Source`;
-            const isActive = idx === activeIdx;
-            return (
-              <button
-                key={`${monitor.platform}-${idx}`}
-                onClick={() => setActiveIdx(idx)}
-                className={`flex items-center justify-between gap-2 text-left px-3 py-2 rounded-md transition-colors ${
-                  isActive ? "bg-white/14 text-white font-medium shadow-sm" : "text-discord-text hover:bg-[#383A40]"
-                }`}
-              >
-                <div className="flex flex-col min-w-0">
-                  <span className="truncate text-sm">{label}</span>
-                  <span className={`text-[10px] uppercase tracking-wider ${isActive ? "text-white/80" : "text-discord-text-muted"}`}>
-                    {monitor.platform}
-                  </span>
-                </div>
-                <span className={`h-2 w-2 rounded-full ${monitor.enabled ? "bg-emerald-400" : "bg-slate-500"}`} />
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex-1 flex flex-col">
-          <div className="flex-1 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6 relative overflow-y-auto">
-            {activeMonitor ? (
-              <div className="flex flex-col gap-6 h-full">
-                <div className="flex items-center justify-between border-b border-[#1E1F22] pb-4">
-                  <div>
-                    <h2 className="text-xl font-bold text-white">{activeMonitor.name || "Social Source"}</h2>
-                    <p className="text-sm text-discord-text-muted mt-1">
-                      New entries are detected automatically and posted when the feed updates.
-                    </p>
-                  </div>
-                  <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-                    <input
-                      type="checkbox"
-                      checked={activeMonitor.enabled}
-                      onChange={(e) => updateMonitor("enabled", e.target.checked)}
-                      className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-white focus:ring-2 focus:ring-white/35"
-                    />
-                    Enabled
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-2 block text-sm font-semibold text-discord-text-muted">Display Name</label>
-                    <Input
-                      value={activeMonitor.name || ""}
-                      onChange={(e) => updateMonitor("name", e.target.value)}
-                      placeholder="e.g. SeisenHub YouTube"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-semibold text-discord-text-muted">Platform</label>
-                    <select
-                      value={activeMonitor.platform}
-                      onChange={(e) => updateMonitor("platform", e.target.value as SocialPlatform)}
-                      className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-discord-text transition-colors hover:border-[#1E1F22] focus:outline-none focus:ring-2 focus:ring-white/35"
-                    >
-                      <option value="youtube">YouTube</option>
-                      <option value="tiktok">TikTok</option>
-                      <option value="rss">RSS / Atom</option>
-                    </select>
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="mb-2 block text-sm font-semibold text-discord-text-muted">Source</label>
-                    <Input
-                      value={activeMonitor.source}
-                      onChange={(e) => updateMonitor("source", e.target.value)}
-                      placeholder={sourcePlaceholder}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-semibold text-discord-text-muted">Post Channel</label>
-                    <ChannelSelect
-                      guildId={guildId}
-                      value={activeMonitor.channel_id || ""}
-                      onChange={(id) => updateMonitor("channel_id", id)}
-                      placeholder="Select channel..."
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-semibold text-discord-text-muted">Ping Role (Optional)</label>
-                    <RoleSelect
-                      guildId={guildId}
-                      value={activeMonitor.role_id || ""}
-                      onChange={(id) => updateMonitor("role_id", id)}
-                      placeholder="No ping role"
-                    />
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-[#1E1F22] bg-[#202225]/80 p-4 text-xs text-discord-text-muted space-y-2">
-                  <div>
-                    <span className="text-white font-semibold">Resolved Source:</span>{" "}
-                    {lastTestResult?.resolved_source_url || "Run Test Source to view"}
-                  </div>
-                  <div><span className="text-white font-semibold">Last Entry ID:</span> {activeMonitor.last_entry_id || "None"}</div>
-                  <div><span className="text-white font-semibold">Last Checked:</span> {formatDate(activeMonitor.last_checked_at)}</div>
-                  <div><span className="text-white font-semibold">Last Posted:</span> {formatDate(activeMonitor.last_posted_at)}</div>
-                  <div className={activeMonitor.last_error ? "text-rose-300" : ""}>
-                    <span className="text-white font-semibold">Last Error:</span> {activeMonitor.last_error || "None"}
-                  </div>
-                  {lastTestResult && (
-                    <>
-                      <div><span className="text-white font-semibold">Last Test:</span> {formatDate(lastTestResult.checked_at)}</div>
-                      <div><span className="text-white font-semibold">Latest Title:</span> {lastTestResult.latest_entry?.title || "Unknown"}</div>
-                      <div>
-                        <span className="text-white font-semibold">Latest Link:</span>{" "}
-                        {lastTestResult.latest_entry?.link
-                          ? (
-                            <a
-                              href={lastTestResult.latest_entry.link}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-white hover:underline"
-                            >
-                              Open latest post
-                            </a>
-                          )
-                          : "N/A"}
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                <div className="flex justify-end mt-auto pt-2">
-                  <Button
-                    variant="ghost"
-                    className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
-                    onClick={() => removeMonitor(activeIdx)}
-                  >
-                    <Trash2Icon className="w-4 h-4 mr-1.5" /> Remove Source
-                  </Button>
-                </div>
+          <div className="space-y-6 xl:sticky xl:top-20 xl:col-span-5">
+            <SettingCard icon={FlaskConicalIcon} title="Test & status" description="Check the feed before going live.">
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" className="rounded-full" onClick={handleTestSource} disabled={testingSource || !hasResolvableInput}>{testingSource ? "Testing..." : "Test source"}</Button>
+                <Button variant="outline" size="sm" className="rounded-full" onClick={handleTestPostToChannel} disabled={postingTest || !(activeMonitor.channel_id || "").trim() || !hasResolvableInput}>{postingTest ? "Posting..." : "Post a test"}</Button>
               </div>
-            ) : (
-              <div className="text-discord-text-muted flex h-full flex-col items-center justify-center gap-3 text-center">
-                <RssIcon className="h-10 w-10 opacity-50" />
-                <p>Select a source on the left or create a new one to configure social notifications.</p>
-              </div>
-            )}
+              <dl className="mt-5 space-y-2.5 text-sm">
+                {[
+                  ["Resolved source", lastTestResult?.resolved_source_url || "Run a test to see"],
+                  ["Last entry ID", activeMonitor.last_entry_id || "None"],
+                  ["Last checked", formatDate(activeMonitor.last_checked_at)],
+                  ["Last posted", formatDate(activeMonitor.last_posted_at)],
+                ].map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-4"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 break-all text-right text-white">{v}</dd></div>
+                ))}
+                <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Last error</dt><dd className={`text-right ${activeMonitor.last_error ? "text-rose-300" : "text-white"}`}>{activeMonitor.last_error || "None"}</dd></div>
+              </dl>
+              {lastTestResult && (
+                <div className="mt-5 rounded-xl bg-white/[0.045] p-4 text-sm">
+                  <p className="text-xs text-muted-foreground">Latest entry · tested {formatDate(lastTestResult.checked_at)}</p>
+                  <p className="mt-1 font-medium text-white">{lastTestResult.latest_entry?.title || "Unknown"}</p>
+                  {lastTestResult.latest_entry?.link && <a href={lastTestResult.latest_entry.link} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs text-white underline">Open latest post</a>}
+                </div>
+              )}
+            </SettingCard>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-white/10 py-24 text-center">
+          <RssIcon className="h-10 w-10 text-slate-500" />
+          <p className="text-sm text-muted-foreground">Add a source to start posting new uploads.</p>
+          <Button className="rounded-full" onClick={addMonitor}><PlusIcon className="mr-2 h-4 w-4" /> New source</Button>
+        </div>
+      )}
+
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} />
     </div>
   );
+}
+
+function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label="Enabled" />;
 }

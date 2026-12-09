@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useState, use } from "react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleMultiSelect } from "@/components/ui/discord-selects";
 import { DiscordMessagePreview } from "@/components/ui/discord-message";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, SettingCard, SaveBar } from "@/components/ui/kit";
+import { RocketIcon, GiftIcon, HashIcon, BellIcon, EyeIcon } from "lucide-react";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { GemIcon } from "lucide-react";
 
 export default function BoostRewardsPage({ params }: { params: Promise<{ guildId: string }> }) {
   const resolvedParams = use(params);
@@ -77,100 +76,82 @@ export default function BoostRewardsPage({ params }: { params: Promise<{ guildId
   const updateConfig = (key: string, val: any) => {
     setConfig({ ...config, [key]: val });
   };
-  const configuredRoles = (config.roles || []).length;
   const hasLogChannel = Boolean(config.channel_id);
   const hasCategory = Boolean(config.category_id);
+  const ready = hasLogChannel && hasCategory && durationValid;
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
-        icon={GemIcon}
-        title="Server Boost Rewards"
-        subtitle="Configure reward days per boost, claim routing, and booster notifications."
-        stats={[
-          { label: "Log Channel", value: hasLogChannel ? "Configured" : "Missing" },
-          { label: "Claim Category", value: hasCategory ? "Configured" : "Missing" },
-          { label: "Ping Roles", value: configuredRoles },
-          { label: "Status", value: hasLogChannel && hasCategory ? "Ready" : "Needs Setup" },
-        ]}
-        actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button onClick={handleSave} disabled={saving || !initialLoadComplete || !durationValid}>
-              {saving ? "Saving..." : "Save Config"}
-            </Button>
-          </div>
-        }
-      />
+    <div className="space-y-6 pb-28">
+      <StatusBanner
+        icon={RocketIcon}
+        active={ready}
+        title="Boost rewards"
+        description="Thank boosters with premium days. They open a ticket to claim."
+        statusLabels={["Ready", !durationValid ? "Days must be 1 to 365" : "Set a log channel and claim category"]}
+      >
+        <Readout label="Per boost" value={durationValid ? `${daysPerBoost} days` : "-"} />
+        <Readout label="Log channel" value={hasLogChannel ? "Set" : "Missing"} />
+        <Readout label="Claim category" value={hasCategory ? "Set" : "Missing"} />
+        <Readout label="Ping roles" value={(config.roles || []).length} />
+      </StatusBanner>
 
-
-      <div className="flex xl:flex-row flex-col gap-6">
-        <div className="flex-1 flex flex-col gap-6 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6">
-          <div>
-            <label htmlFor="boost-reward-days" className="mb-2 block text-sm font-medium text-discord-text-muted">Days per boost</label>
-            <Input
-              id="boost-reward-days"
-              type="number"
-              min={1}
-              max={365}
-              step={1}
-              value={daysPerBoost}
-              disabled={!initialLoadComplete}
-              aria-invalid={!durationValid}
-              aria-describedby="boost-duration-help"
-              onChange={(event) => updateConfig("days_per_boost", event.target.value === "" ? "" : Number(event.target.value))}
-            />
-            <p id="boost-duration-help" className="mt-2 text-xs text-discord-text-muted">
-              {durationValid ? `1 boost = ${daysPerBoost} days; 2 boosts = ${daysPerBoost * 2} days total.` : "Enter a whole number from 1 to 365."}
-              {" "}Applies to new boost credits only. Existing rewards and pending credits keep their saved duration.
-              {" "}The bot needs its provider API key to set the first key duration and extend it; your generation webhook can stay at 15 days.
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-7">
+          <SettingCard icon={GiftIcon} title="Reward" description="How many premium days one boost is worth.">
+            <div className="flex flex-wrap items-center gap-6">
+              <Input
+                id="boost-reward-days"
+                type="number"
+                min={1}
+                max={365}
+                step={1}
+                className="h-14 w-32 rounded-2xl text-center text-2xl font-semibold"
+                value={daysPerBoost}
+                disabled={!initialLoadComplete}
+                aria-invalid={!durationValid}
+                onChange={(event) => updateConfig("days_per_boost", event.target.value === "" ? "" : Number(event.target.value))}
+              />
+              <span className="text-sm text-muted-foreground">days per boost</span>
+              {durationValid && (
+                <div className="flex gap-2">
+                  {[1, 2, 3].map((n) => (
+                    <div key={n} className="rounded-xl bg-white/[0.05] px-4 py-2 text-center">
+                      <p className="text-lg font-semibold text-white">{daysPerBoost * n}</p>
+                      <p className="text-xs text-muted-foreground">{n} boost{n > 1 ? "s" : ""}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+              Applies to new boosts only. Existing rewards keep their saved length. The bot needs its provider API key to set and extend key durations.
             </p>
-          </div>
+          </SettingCard>
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Boost Log Channel</label>
-            <ChannelSelect
-              guildId={guildId}
-              value={config.channel_id?.toString() || ""}
-              onChange={(id) => updateConfig("channel_id", id)}
-              placeholder="Select log channel..."
-            />
-          </div>
+          <SettingCard icon={HashIcon} title="Where it happens" description="Announcements and claim tickets.">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-2 block text-sm font-medium text-white">Log channel</label>
+                <ChannelSelect guildId={guildId} value={config.channel_id?.toString() || ""} onChange={(id) => updateConfig("channel_id", id)} placeholder="Select a channel" />
+              </div>
+              <div>
+                <label className="mb-2 block text-sm font-medium text-white">Claim ticket category</label>
+                <ChannelSelect guildId={guildId} value={config.category_id?.toString() || ""} onChange={(id) => updateConfig("category_id", id)} types={[4]} includeCategories placeholder="Select a category" />
+              </div>
+            </div>
+          </SettingCard>
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Boost Claim Ticket Category</label>
-            <ChannelSelect
-              guildId={guildId}
-              value={config.category_id?.toString() || ""}
-              onChange={(id) => updateConfig("category_id", id)}
-              types={[4]}
-              includeCategories
-              placeholder="Select category for boost claim tickets..."
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Notification Roles</label>
-            <RoleMultiSelect
-              guildId={guildId}
-              value={(config.roles || []).map(String)}
-              onChange={(ids) => updateConfig("roles", ids)}
-            />
-          </div>
+          <SettingCard icon={BellIcon} title="Who gets pinged" description="Mentioned in each boost announcement.">
+            <RoleMultiSelect guildId={guildId} value={(config.roles || []).map(String)} onChange={(ids) => updateConfig("roles", ids)} />
+          </SettingCard>
         </div>
 
-        {/* Live Preview Panel */}
-        <div className="xl:w-96 w-full shrink-0 flex flex-col gap-2">
-          <h4 className="text-xs font-bold text-discord-text-muted uppercase tracking-wider pl-1">Embed Preview</h4>
-          <div className="flex-1 bg-[#313338] rounded-xl border border-[#1E1F22] p-4 shadow-inner flex flex-col justify-center">
+        <div className="xl:sticky xl:top-20 xl:col-span-5">
+          <SettingCard icon={EyeIcon} title="Preview" description="The boost announcement.">
             <DiscordMessagePreview
               botName="Seisen Bot"
               timestamp="Today at 10:24 AM"
-              content={(config.roles || []).map((id:string) => `<@&${id}>`).join(" ")}
+              content={(config.roles || []).map((id: string) => `<@&${id}>`).join(" ")}
               title="🌟 New Server Booster! 🌟"
               description={`Thank you **Seisen88** for boosting the server!\n${durationValid ? `${daysPerBoost} premium days per boost.` : "Set reward days to preview the reward."}\nPlease open a ticket to claim your boost rewards!`}
               color="#f47fff"
@@ -178,9 +159,10 @@ export default function BoostRewardsPage({ params }: { params: Promise<{ guildId
               footerText="Server Boost #14"
               buttons={[{ label: "Claim Rewards" }]}
             />
-          </div>
+          </SettingCard>
         </div>
       </div>
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} />
     </div>
   );
 }

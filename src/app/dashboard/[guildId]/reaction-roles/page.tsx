@@ -7,8 +7,8 @@ import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleSelect } from "@/components/ui/discord-selects";
 import { Input } from "@/components/ui/input";
 import { AdvancedEmbedEditor } from "@/components/ui/embed-editor";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
-import { ChevronDownIcon, ChevronRightIcon, PlusIcon, Trash2Icon, FolderIcon, ListIcon, Sparkles, RefreshCwIcon, LinkIcon, XIcon, DownloadIcon } from "lucide-react";
+import { PageTitle } from "@/components/ui/kit";
+import { ChevronDownIcon, ChevronRightIcon, PlusIcon, Trash2Icon, FolderIcon, ListIcon, Sparkles, RefreshCwIcon, LinkIcon, XIcon, DownloadIcon, SendIcon, PencilIcon } from "lucide-react";
 import { PromptModal } from "@/components/ui/prompt-modal";
 
 // Draft key format: "Category/DraftName" — uncategorized uses "General/DraftName"
@@ -429,138 +429,65 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
   const isPostReady = Boolean(currentDraft.channel_id) && optionCount > 0;
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-12">
+      <PageTitle
         icon={Sparkles}
-        title="Select Menu Roles"
-        subtitle="Design interactive dropdown role menus with categories, reusable drafts, and one-click posting."
-        stats={[
-          { label: "Categories", value: totalCategories },
-          { label: "Draft Menus", value: totalDrafts },
-          { label: "Options In Draft", value: optionCount },
-          { label: "Post Ready", value: isPostReady ? "Yes" : "No" },
-        ]}
+        title="Select menu roles"
+        description="Dropdown role menus. Members pick a role from the menu and the bot assigns it."
         actions={
-          <div className="flex gap-2 items-center">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400 mr-1">Saved recently</span>
-            )}
-            <Button variant="outline" onClick={handleSave} disabled={saving} size="sm">
-              {saving ? "Saving..." : "Save Now"}
+          <>
+            <Button variant="outline" size="sm" className="rounded-full" onClick={() => { setImportLink(""); setImportError(""); setImportModalOpen(true); }}>
+              <DownloadIcon className="mr-1.5 h-3.5 w-3.5" /> Import
             </Button>
-            <Button variant="discord" onClick={handlePostNow} disabled={posting} size="sm">
-              {posting ? "Posting..." : "Send to Channel"}
+            <Button variant="outline" size="sm" className="rounded-full" onClick={handleSave} disabled={saving}>{saving ? "Saving..." : lastSaved ? "Saved" : "Save"}</Button>
+            <Button size="sm" className="rounded-full" onClick={handlePostNow} disabled={posting || !isPostReady}>
+              <SendIcon className="mr-1.5 h-3.5 w-3.5" /> {posting ? "Posting..." : "Send to channel"}
             </Button>
-          </div>
+          </>
         }
       />
 
-      <div className="flex gap-6 h-full min-h-[700px]">
-        <div className="w-64 shrink-0 flex flex-col gap-1 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-3 h-fit">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <span className="text-xs font-bold text-discord-text-muted uppercase tracking-wider">Saved Menus</span>
-            <button
-              title="New Category"
-              onClick={addCategory}
-              className="flex items-center gap-1 text-xs text-discord-text-muted hover:text-white bg-[#1E1F22] hover:bg-discord-blurple rounded-md px-2 py-1 transition"
-            >
-              <PlusIcon className="w-3 h-3" /> Category
-            </button>
-          </div>
-
-          {Object.keys(categorized).length === 0 && (
-            <p className="text-xs text-discord-text-muted px-2 py-3 text-center opacity-60">No menus saved yet.</p>
-          )}
-
+      <div className="rounded-2xl border border-white/[0.06] bg-card p-4">
+        <div className="space-y-3">
           {Object.entries(categorized).map(([cat, keys]) => (
-            <div key={cat} className="mb-1">
-              <div className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-[#383A40] group">
-                <button
-                  className="flex items-center gap-1.5 flex-1 text-left"
-                  onClick={() => toggleCategory(cat)}
-                >
-                  {collapsedCats[cat]
-                    ? <ChevronRightIcon className="w-3.5 h-3.5 text-discord-text-muted shrink-0" />
-                    : <ChevronDownIcon className="w-3.5 h-3.5 text-discord-text-muted shrink-0" />}
-                  <FolderIcon className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
-                  <span className="text-sm font-semibold text-discord-text truncate">{cat}</span>
-                </button>
-                <button
-                  onClick={() => addDraftToCategory(cat)}
-                  className="opacity-0 group-hover:opacity-100 text-discord-text-muted hover:text-white bg-[#313338] hover:bg-discord-blurple rounded p-0.5 transition"
-                >
-                  <PlusIcon className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {!collapsedCats[cat] && (
-                <div className="ml-4 mt-0.5 flex flex-col gap-0.5 border-l border-[#1E1F22] pl-2">
-                  {keys.map(key => (
-                    <div key={key} className="flex items-center group/item">
-                      <button
-                        onClick={() => setActiveDraftKey(key)}
-                        className={`flex-1 text-left text-sm px-2 py-1.5 rounded-md transition-colors truncate ${
-                          activeDraftKey === key
-                            ? 'bg-discord-blurple text-white font-medium'
-                            : 'text-discord-text hover:bg-[#383A40]'
-                        }`}
-                      >
-                        {draftLabel(key)}
-                      </button>
-                      <button
-                        onClick={(e) => renameDraft(key, e)}
-                        className="opacity-0 group-hover/item:opacity-100 ml-1 text-discord-text-muted hover:text-white shrink-0 p-0.5 rounded"
-                        title="Rename draft"
-                      >
-                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                      </button>
-                      <button
-                        onClick={() => deleteDraft(key)}
-                        className="opacity-0 group-hover/item:opacity-100 ml-1 text-red-400 hover:text-red-300 shrink-0 p-0.5 rounded"
-                      >
-                        <Trash2Icon className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div key={cat} className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 inline-flex min-w-[110px] items-center gap-2 text-sm font-semibold text-white"><FolderIcon className="h-4 w-4 text-slate-400" />{cat}</span>
+              {keys.map((key) => {
+                const on = activeDraftKey === key;
+                return (
+                  <span key={key} className={`group inline-flex items-center rounded-full pl-4 pr-1 text-sm transition ${on ? "bg-white text-neutral-900" : "bg-white/[0.07] text-slate-300 hover:bg-white/[0.12]"}`}>
+                    <button type="button" onClick={() => setActiveDraftKey(key)} className="max-w-[200px] truncate py-1.5 pr-1.5">{draftLabel(key)}</button>
+                    <button type="button" onClick={(e) => renameDraft(key, e)} title="Rename" className="flex h-6 w-6 items-center justify-center rounded-full opacity-0 hover:bg-black/10 group-hover:opacity-70"><PencilIcon className="h-3 w-3" /></button>
+                    <button type="button" onClick={() => deleteDraft(key)} title="Delete" className="flex h-6 w-6 items-center justify-center rounded-full opacity-60 hover:opacity-100"><XIcon className="h-3.5 w-3.5" /></button>
+                  </span>
+                );
+              })}
+              <button type="button" onClick={() => addDraftToCategory(cat)} className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-white/20 px-3 text-xs text-muted-foreground hover:text-white"><PlusIcon className="h-3 w-3" /> Menu</button>
             </div>
           ))}
+          <button type="button" onClick={addCategory} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/[0.07] px-3 text-xs text-slate-300 hover:bg-white/[0.12]"><PlusIcon className="h-3 w-3" /> New category</button>
         </div>
+      </div>
 
-        <div className="flex-1 flex flex-col">
-          <div className="flex-1 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-0 relative overflow-hidden flex flex-col">
-            {activeDraftKey ? (
-              <div className="flex flex-col h-full">
-                <div className="p-6 border-b border-[#1E1F22] flex justify-between items-center bg-[#242529]">
-                    <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-discord-blurple" />
-                        Editing: {draftLabel(activeDraftKey)}
-                    </h2>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => { setImportLink(""); setImportError(""); setImportModalOpen(true); }}
-                      className="border-yellow-500/30 hover:bg-yellow-500/10 text-yellow-400 text-xs"
-                    >
-                      <DownloadIcon className="w-3.5 h-3.5 mr-1.5" />
-                      Import from Discord
-                    </Button>
-                </div>
-
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-6">
+      {activeDraftKey ? (
+        <div>
+          <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+            <span className="font-semibold text-white">{draftLabel(activeDraftKey)}</span>
+            <span>·</span><span>{optionCount}/25 roles</span>
+            <span>·</span><span>{isPostReady ? "Ready to post" : "Pick a channel and add a role"}</span>
+          </div>
                     <AdvancedEmbedEditor
                     config={currentDraft}
                     onChange={updateDraft}
                     bottomChildren={
-                        <div className="mt-8 pt-8 border-t border-[#1E1F22]">
-                            <h3 className="mb-4 text-sm font-bold text-discord-text-muted uppercase tracking-wide flex items-center gap-2">
+                        <div className="mt-8 rounded-2xl border border-white/[0.06] bg-card p-5 sm:p-6">
+                            <h3 className="mb-4 text-sm font-bold text-muted-foreground flex items-center gap-2">
                                 <ListIcon className="w-4 h-4" /> Dropdown Configuration
                             </h3>
                             
                             <div className="grid grid-cols-3 gap-4 mb-6">
                                 <div>
-                                <label className="mb-2 block text-xs font-semibold text-discord-text-muted">Menu Placeholder</label>
+                                <label className="mb-2 block text-sm font-medium text-foreground">Menu Placeholder</label>
                                 <Input
                                     value={currentDraft.placeholder}
                                     onChange={(e) => updateDraft("placeholder", e.target.value)}
@@ -568,7 +495,7 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                                 />
                                 </div>
                                 <div>
-                                <label className="mb-2 block text-xs font-semibold text-discord-text-muted">Min Selection</label>
+                                <label className="mb-2 block text-sm font-medium text-foreground">Min Selection</label>
                                 <Input
                                     type="number"
                                     min="0"
@@ -578,7 +505,7 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                                 />
                                 </div>
                                 <div>
-                                <label className="mb-2 block text-xs font-semibold text-discord-text-muted">Max Selection</label>
+                                <label className="mb-2 block text-sm font-medium text-foreground">Max Selection</label>
                                 <Input
                                     type="number"
                                     min="1"
@@ -591,15 +518,15 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
 
                             <div className="space-y-4">
                                 <div className="flex items-center justify-between">
-                                    <label className="text-xs font-semibold text-discord-text-muted uppercase">Role Options ({currentDraft.options.length}/25)</label>
+                                    <label className="text-sm font-medium text-foreground">Role Options ({currentDraft.options.length}/25)</label>
                                 </div>
 
                                 <div className="grid grid-cols-1 gap-2 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
                                 {currentDraft.options.map((option, index) => (
-                                    <div key={index} className="rounded-lg border border-[#1E1F22] bg-[#313338] p-3 flex items-center gap-3 group/opt relative">
+                                    <div key={index} className="rounded-xl bg-white/[0.045] p-3 flex items-center gap-3 group/opt relative">
                                         <div className="grid grid-cols-12 gap-3 flex-1">
                                             <div className="col-span-3">
-                                                <label className="text-[10px] text-discord-text-muted mb-1 block">Label</label>
+                                                <label className="text-[10px] text-muted-foreground mb-1 block">Label</label>
                                                 <Input 
                                                     value={option.label}
                                                     onChange={(e) => {
@@ -611,7 +538,7 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                                                 />
                                             </div>
                                             <div className="col-span-6">
-                                                <label className="text-[10px] text-discord-text-muted mb-1 block">Description</label>
+                                                <label className="text-[10px] text-muted-foreground mb-1 block">Description</label>
                                                 <Input 
                                                     value={option.description}
                                                     onChange={(e) => {
@@ -623,7 +550,7 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                                                 />
                                             </div>
                                             <div className="col-span-1">
-                                                <label className="text-[10px] text-discord-text-muted mb-1 block text-center">Emoji</label>
+                                                <label className="text-[10px] text-muted-foreground mb-1 block text-center">Emoji</label>
                                                 <Input 
                                                     value={option.emoji || ""}
                                                     onChange={(e) => {
@@ -635,8 +562,8 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                                                 />
                                             </div>
                                             <div className="col-span-2">
-                                                <label className="text-[10px] text-discord-text-muted mb-1 block">Role ID</label>
-                                                <div className="h-8 flex items-center rounded bg-[#1E1F22] px-2 text-[11px] text-discord-text-muted truncate">
+                                                <label className="text-[10px] text-muted-foreground mb-1 block">Role ID</label>
+                                                <div className="h-8 flex items-center rounded bg-[#0f1115] px-2 text-[11px] text-muted-foreground truncate">
                                                     {option.value}
                                                 </div>
                                             </div>
@@ -652,8 +579,8 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                                 </div>
 
                                 {currentDraft.options.length < 25 && (
-                                    <div className="rounded-lg border border-dashed border-discord-blurple/30 bg-discord-blurple/5 p-4">
-                                        <h4 className="text-[11px] font-bold text-discord-blurple uppercase mb-3 flex items-center gap-1.5">
+                                    <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.03] p-4">
+                                        <h4 className="text-xs font-semibold text-white mb-3 flex items-center gap-1.5">
                                             <PlusIcon className="w-3 h-3" /> Add Role Option
                                         </h4>
                                         <div className="grid grid-cols-12 gap-3 mb-3">
@@ -670,7 +597,7 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                                                 <RoleSelect guildId={guildId} value={newRoleId} onChange={setNewRoleId} placeholder="Select role..." className="h-9" />
                                             </div>
                                         </div>
-                                        <Button onClick={addOption} size="sm" variant="outline" className="w-full border-discord-blurple/20 hover:bg-discord-blurple/10 text-discord-blurple">
+                                        <Button onClick={addOption} size="sm" variant="outline" className="w-full rounded-full">
                                             Add Role to Dropdown
                                         </Button>
                                     </div>
@@ -679,9 +606,9 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                         </div>
                     }
                     >
-                    <div className="grid grid-cols-1 gap-4 border-b border-[#1E1F22] pb-8 mb-4">
+                    <div className="grid grid-cols-1 gap-4 rounded-2xl border border-white/[0.06] bg-card p-5 sm:p-6 mb-4">
                         <div>
-                        <label className="mb-2 block text-xs font-semibold text-discord-text-muted">Target Channel</label>
+                        <label className="mb-2 block text-sm font-medium text-foreground">Target Channel</label>
                         <ChannelSelect
                             guildId={guildId}
                             value={currentDraft.channel_id || ""}
@@ -691,7 +618,7 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                         </div>
                         {currentDraft.message_id && (
                           <div>
-                            <label className="mb-2 block text-xs font-semibold text-discord-text-muted">Linked Discord Message</label>
+                            <label className="mb-2 block text-sm font-medium text-foreground">Linked Discord Message</label>
                             <div className="flex items-center gap-2 rounded-lg border border-green-500/20 bg-green-500/5 px-3 py-2">
                               <LinkIcon className="w-3.5 h-3.5 text-green-400 shrink-0" />
                               <span className="text-xs text-green-400 font-mono flex-1 truncate">ID: {currentDraft.message_id}</span>
@@ -707,7 +634,7 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                               </Button>
                               <button
                                 onClick={() => updateDraft("message_id", undefined)}
-                                className="text-discord-text-muted hover:text-red-400 transition shrink-0"
+                                className="text-muted-foreground hover:text-red-400 transition shrink-0"
                                 title="Unlink message"
                               >
                                 <XIcon className="w-3.5 h-3.5" />
@@ -717,25 +644,17 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                         )}
                     </div>
                     </AdvancedEmbedEditor>
-                </div>
-              </div>
-            ) : (
-              <div className="text-discord-text-muted flex h-[600px] flex-col items-center justify-center gap-4">
-                <div className="p-6 rounded-full bg-[#313338] border border-[#1E1F22]">
-                    <Sparkles className="w-12 h-12 text-discord-blurple opacity-40" />
-                </div>
-                <div className="text-center">
-                    <p className="text-lg font-bold text-white">Select Menu Designer</p>
-                    <p className="text-sm text-discord-text-muted max-w-xs mx-auto">Create and manage interactive role menus. Select a saved menu or add a new category to begin.</p>
-                </div>
-                <Button variant="discord" className="mt-2" onClick={addCategory}>
-                  <PlusIcon className="w-4 h-4 mr-2" /> Create New Menu Category
-                </Button>
-              </div>
-            )}
-          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-white/10 py-24 text-center">
+          <Sparkles className="h-10 w-10 text-slate-500" />
+          <div>
+            <p className="text-lg font-semibold text-white">No menu selected</p>
+            <p className="mx-auto max-w-xs text-sm text-muted-foreground">Create a category to start your first role menu.</p>
+          </div>
+          <Button className="rounded-full" onClick={addCategory}><PlusIcon className="mr-2 h-4 w-4" /> New category</Button>
+        </div>
+      )}
 
       <PromptModal
         open={promptOpen}
@@ -746,23 +665,23 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
       />
 
       {importModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-lg mx-4 rounded-2xl border border-[#1E1F22] bg-[#2B2D31] p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="w-full max-w-lg mx-4 rounded-xl border border-border bg-[#15171c] p-6">
             <div className="flex items-center gap-3 mb-5">
               <div className="p-2 rounded-lg bg-yellow-500/10">
                 <DownloadIcon className="w-5 h-5 text-yellow-400" />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">Import from Discord</h2>
-                <p className="text-xs text-discord-text-muted">Paste a Discord message link to load an existing select menu</p>
+                <h2 className="text-lg font-semibold text-white">Import from Discord</h2>
+                <p className="text-xs text-muted-foreground">Paste a Discord message link to load an existing select menu</p>
               </div>
-              <button onClick={() => setImportModalOpen(false)} className="ml-auto text-discord-text-muted hover:text-white">
+              <button onClick={() => setImportModalOpen(false)} className="ml-auto text-muted-foreground hover:text-white">
                 <XIcon className="w-5 h-5" />
               </button>
             </div>
 
             <div className="mb-3">
-              <label className="mb-2 block text-xs font-semibold text-discord-text-muted uppercase">Discord Message Link</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Discord Message Link</label>
               <Input
                 value={importLink}
                 onChange={(e) => { setImportLink(e.target.value); setImportError(""); }}
@@ -771,7 +690,7 @@ export default function SelectMenuRolesPage({ params }: { params: Promise<{ guil
                 onKeyDown={(e) => e.key === 'Enter' && handleImportFromDiscord()}
                 autoFocus
               />
-              <p className="text-[10px] text-discord-text-muted mt-1.5">
+              <p className="text-[10px] text-muted-foreground mt-1.5">
                 Right-click a message in Discord → <span className="text-discord-blurple font-medium">Copy Message Link</span> and paste it here.
               </p>
             </div>

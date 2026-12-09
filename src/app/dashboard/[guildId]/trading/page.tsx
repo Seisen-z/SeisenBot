@@ -6,8 +6,8 @@ import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { ChannelMultiSelect, RoleMultiSelect } from "@/components/ui/discord-selects";
 import { Input } from "@/components/ui/input";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
-import { Handshake } from "lucide-react";
+import { StatusBanner, Readout, SettingCard, SaveBar } from "@/components/ui/kit";
+import { Handshake, HashIcon, ShieldCheckIcon } from "lucide-react";
 
 interface TradingSettings {
   enabled: boolean;
@@ -33,26 +33,26 @@ interface TradingStats {
   top_trades: LeaderRow[];
 }
 
-const LABEL = "mb-2 block text-xs font-semibold text-discord-text-muted uppercase tracking-wide";
-const CARD = "rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6";
+const LABEL = "mb-2 block text-sm font-medium text-foreground";
+const CARD = "rounded-2xl border border-white/[0.06] bg-card p-5 sm:p-6";
 
 function Leaderboard({ title, rows, field, unit }: { title: string; rows: LeaderRow[]; field: "up" | "trades"; unit: string }) {
   const medals = ["🥇", "🥈", "🥉"];
   return (
     <div className={CARD}>
-      <h3 className="mb-4 text-xs font-bold text-discord-text-muted uppercase tracking-wide">{title}</h3>
+      <h3 className="mb-4 text-base font-semibold text-white">{title}</h3>
       {rows.length === 0 ? (
-        <p className="text-sm text-discord-text-muted">Nothing yet.</p>
+        <p className="text-sm text-muted-foreground">Nothing yet.</p>
       ) : (
         <ol className="flex flex-col gap-2">
           {rows.map((r, i) => (
             <li key={r.user_id} className="flex items-center justify-between text-sm">
               <span className="text-white">
-                <span className="mr-2 inline-block w-6 text-discord-text-muted">{medals[i] ?? `#${i + 1}`}</span>
+                <span className="mr-2 inline-block w-6 text-muted-foreground">{medals[i] ?? `#${i + 1}`}</span>
                 {r.name || r.user_id}
               </span>
               <span className="font-semibold text-white">
-                {r[field]} <span className="font-normal text-discord-text-muted">{unit}</span>
+                {r[field]} <span className="font-normal text-muted-foreground">{unit}</span>
               </span>
             </li>
           ))}
@@ -110,7 +110,7 @@ export default function TradingPage({ params }: { params: Promise<{ guildId: str
   }, [settings, guildId]);
 
   if (!settings) {
-    return <div className="glass-card rounded-3xl p-6 text-discord-text-muted">Loading...</div>;
+    return <div className="glass-card rounded-xl p-6 text-muted-foreground">Loading...</div>;
   }
 
   const update = <K extends keyof TradingSettings>(key: K, val: TradingSettings[K]) =>
@@ -135,91 +135,58 @@ export default function TradingPage({ params }: { params: Promise<{ guildId: str
   };
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-28">
+      <StatusBanner
         icon={Handshake}
+        active={settings.enabled}
         title="Trading"
-        subtitle="Members post in a trading channel, someone reacts, and the bot opens a private thread for the two traders. After the trade they vouch or downvote each other."
-        stats={[
-          { label: "Completed Trades", value: stats?.total_trades ?? 0 },
-          { label: "Open Trades", value: stats?.open_trades ?? 0 },
-          { label: "Total Vouches", value: stats?.total_vouches ?? 0 },
-          { label: "Status", value: settings.enabled ? "Enabled" : "Disabled" },
-        ]}
-        actions={
-          <>
-            {autoState !== "idle" && (
-              <span className={`text-xs ${autoState === "error" ? "text-red-400" : "text-green-400"}`}>
-                {autoState === "saving" ? "Saving..." : autoState === "saved" ? "All changes saved" : "Auto-save failed"}
-              </span>
-            )}
-            <Button variant="outline" size="sm" onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
-            </Button>
-          </>
-        }
-      />
+        description="Members post a trade, someone reacts, and the bot opens a private thread for the two traders. Afterwards they vouch each other."
+        onToggle={(v) => update("enabled", v)}
+      >
+        <Readout label="Completed trades" value={stats?.total_trades ?? 0} />
+        <Readout label="Open trades" value={stats?.open_trades ?? 0} />
+        <Readout label="Total vouches" value={stats?.total_vouches ?? 0} />
+        <Readout label="Auto-save" value={autoState === "saving" ? "Saving..." : autoState === "error" ? "Failed" : "On"} />
+      </StatusBanner>
 
-      <div className={CARD}>
-        <h3 className="mb-4 text-xs font-bold text-discord-text-muted uppercase tracking-wide">Channels</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label className={LABEL}>Trading Channels</label>
-            <ChannelMultiSelect
-              guildId={guildId}
-              value={settings.channel_ids}
-              onChange={(ids) => update("channel_ids", ids)}
-              placeholder="Channels where members post trades..."
-            />
-            <p className="mt-2 text-[10px] text-discord-text-muted">
-              The bot adds the trade emoji to every message posted here.
-            </p>
-          </div>
-          <div>
-            <label className={LABEL}>Stats Channels</label>
-            <ChannelMultiSelect
-              guildId={guildId}
-              value={settings.stats_channel_ids}
-              onChange={(ids) => update("stats_channel_ids", ids)}
-              placeholder="Anywhere"
-            />
-            <p className="mt-2 text-[10px] text-discord-text-muted">
-              /trading stats and /trading top only work in these channels. Leave empty to allow them anywhere.
-            </p>
-          </div>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-7">
+          <SettingCard icon={HashIcon} title="Channels" description="Where trades are posted and where stats commands work.">
+            <div className="space-y-5">
+              <div>
+                <label className={LABEL}>Trading channels</label>
+                <ChannelMultiSelect guildId={guildId} value={settings.channel_ids} onChange={(ids) => update("channel_ids", ids)} placeholder="Channels where members post trades..." />
+                <p className="mt-2 text-xs text-muted-foreground">The bot adds the trade emoji to every message posted here.</p>
+              </div>
+              <div>
+                <label className={LABEL}>Stats channels</label>
+                <ChannelMultiSelect guildId={guildId} value={settings.stats_channel_ids} onChange={(ids) => update("stats_channel_ids", ids)} placeholder="Anywhere" />
+                <p className="mt-2 text-xs text-muted-foreground">/trading stats and /trading top only work here. Leave empty to allow anywhere.</p>
+              </div>
+            </div>
+          </SettingCard>
+
+          <SettingCard icon={ShieldCheckIcon} title="Threads & staff" description="Who joins every trade thread.">
+            <div className="space-y-5">
+              <div>
+                <label className={LABEL}>Staff roles</label>
+                <RoleMultiSelect guildId={guildId} value={settings.staff_role_ids} onChange={(ids) => update("staff_role_ids", ids)} />
+                <p className="mt-2 text-xs text-muted-foreground">Roles must be mentionable, or the bot needs Mention Everyone.</p>
+              </div>
+              <div className="max-w-[200px]">
+                <label className={LABEL}>Trade emoji</label>
+                <Input value={settings.emoji} onChange={(e) => update("emoji", e.target.value)} placeholder="🤝" className="text-center text-xl" />
+              </div>
+            </div>
+          </SettingCard>
+        </div>
+
+        <div className="space-y-6 xl:col-span-5">
+          <Leaderboard title="Top vouches" rows={stats?.top_vouches ?? []} field="up" unit="vouches" />
+          <Leaderboard title="Top successful trades" rows={stats?.top_trades ?? []} field="trades" unit="trades" />
         </div>
       </div>
-
-      <div className={CARD}>
-        <h3 className="mb-4 text-xs font-bold text-discord-text-muted uppercase tracking-wide">Threads & Staff</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label className={LABEL}>Staff Roles (moderator, helper, support...)</label>
-            <RoleMultiSelect
-              guildId={guildId}
-              value={settings.staff_role_ids}
-              onChange={(ids) => update("staff_role_ids", ids)}
-            />
-            <p className="mt-2 text-[10px] text-discord-text-muted">
-              These roles are added to every trade thread. Each role must be mentionable, or the bot needs the
-              Mention Everyone permission.
-            </p>
-          </div>
-          <div>
-            <label className={LABEL}>Trade Emoji</label>
-            <Input value={settings.emoji} onChange={(e) => update("emoji", e.target.value)} placeholder="🤝" />
-          </div>
-        </div>
-        <label className="mt-4 flex items-center gap-2 text-sm text-white">
-          <input type="checkbox" checked={settings.enabled} onChange={(e) => update("enabled", e.target.checked)} />
-          Trading enabled
-        </label>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Leaderboard title="Top Vouches" rows={stats?.top_vouches ?? []} field="up" unit="vouches" />
-        <Leaderboard title="Top Successful Trades" rows={stats?.top_trades ?? []} field="trades" unit="trades" />
-      </div>
+      <SaveBar saving={saving} lastSaved={null} onSave={handleSave} />
     </div>
   );
 }

@@ -3,14 +3,14 @@
 import { use, useCallback, useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { PageTitle, StatCard, StatusBanner, Readout, SettingCard, Segmented, UnderlineTabs } from "@/components/ui/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChannelSelect, RoleMultiSelect } from "@/components/ui/discord-selects";
 import {
   ClipboardListIcon, CheckIcon, XIcon, ClockIcon,
   ChevronDownIcon, ChevronUpIcon, SettingsIcon, ListIcon,
-  Trash2Icon, SendIcon, Hash,
+  Trash2Icon, SendIcon, Hash, ShieldIcon,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -76,7 +76,6 @@ function ApplicationCard({
   onUpdateStatus: (id: string, status: string) => Promise<void>;
 }) {
   const { toast } = useToast();
-  const [expanded, setExpanded] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [showChannelForm, setShowChannelForm] = useState(false);
   const [channelName, setChannelName] = useState(`interview-${app.username.split("#")[0].toLowerCase().replace(/[^a-z0-9]/g, "-")}`);
@@ -114,118 +113,57 @@ function ApplicationCard({
   };
 
   return (
-    <div className="rounded-xl border border-[#1E1F22] bg-[#141518] overflow-hidden">
-      <div
-        className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-white/[0.02] transition-colors"
-        onClick={() => setExpanded((p) => !p)}
-      >
-        <img
-          src={app.avatar_url}
-          alt={app.display_name}
-          className="w-9 h-9 rounded-full ring-1 ring-white/10 shrink-0"
-          onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-        />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-semibold text-white truncate">{app.display_name}</span>
-            <span className="text-xs text-[#6b7280]">@{app.username}</span>
-          </div>
-          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${pos.color}`}>
-              {pos.emoji} {pos.label}
-            </span>
-            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${stat.color}`}>
-              <StatIcon className="w-3 h-3" />
-              {stat.label}
-            </span>
-            <span className="text-[11px] text-[#6b7280]">{timeAgo(app.submitted_at)}</span>
-            <span className="text-[11px] text-[#4B4D55] font-mono">#{app.id}</span>
-          </div>
+    <div className="rounded-2xl border border-white/[0.06] bg-card">
+      <div className="flex flex-wrap items-center gap-4 border-b border-white/[0.06] p-5">
+        <img src={app.avatar_url} alt={app.display_name} className="h-12 w-12 shrink-0 rounded-full ring-1 ring-white/10" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-semibold text-white">{app.display_name}</p>
+          <p className="text-xs text-muted-foreground">@{app.username} · submitted {timeAgo(app.submitted_at)} · #{app.id}</p>
         </div>
-        <div className="shrink-0 text-[#6b7280]">
-          {expanded ? <ChevronUpIcon className="w-4 h-4" /> : <ChevronDownIcon className="w-4 h-4" />}
-        </div>
+        <span className="rounded-full bg-white/[0.07] px-3 py-1 text-xs font-medium text-slate-200">{pos.emoji} {pos.label}</span>
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${app.status === "pending" ? "bg-amber-500/15 text-amber-300" : app.status === "accepted" ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
+          <StatIcon className="h-3.5 w-3.5" />{stat.label}
+        </span>
       </div>
 
-      {expanded && (
-        <div className="border-t border-[#1E1F22] px-4 py-4 space-y-4">
-          {Object.entries(app.answers).map(([q, a]) => (
-            <div key={q}>
-              <p className="text-xs font-semibold text-[#B5BAC1] mb-1">{q}</p>
-              <p className="text-sm text-white whitespace-pre-wrap bg-[#0e0f11] rounded-lg px-3 py-2 border border-[#1E1F22]">{a || "—"}</p>
-            </div>
-          ))}
-          {app.status === "pending" && (
-            <div className="flex gap-2 pt-1">
-              <Button
-                onClick={() => handle("accepted")}
-                disabled={updating}
-                className="bg-[#57F287]/15 hover:bg-[#57F287]/25 border border-[#57F287]/40 text-[#57F287] text-sm px-4"
-              >
-                <CheckIcon className="w-4 h-4 mr-1.5" /> Accept
-              </Button>
-              <Button
-                onClick={() => handle("rejected")}
-                disabled={updating}
-                className="bg-[#ED4245]/15 hover:bg-[#ED4245]/25 border border-[#ED4245]/40 text-[#ED4245] text-sm px-4"
-              >
-                <XIcon className="w-4 h-4 mr-1.5" /> Reject
-              </Button>
-            </div>
-          )}
-          {app.status !== "pending" && app.reviewed_at && (
-            <p className="text-xs text-[#6b7280]">Reviewed {timeAgo(app.reviewed_at)}</p>
-          )}
+      <div className="space-y-4 p-5">
+        {Object.entries(app.answers).map(([q, a]) => (
+          <div key={q}>
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">{q}</p>
+            <p className="whitespace-pre-wrap rounded-xl bg-white/[0.045] px-4 py-3 text-sm text-white">{a || "—"}</p>
+          </div>
+        ))}
+      </div>
 
-          {/* Create Channel & Assign Roles */}
-          {app.status !== "rejected" && (
-            <div className="border-t border-[#1E1F22] pt-3 mt-1">
-              {!showChannelForm ? (
-                <button
-                  onClick={() => setShowChannelForm(true)}
-                  className="flex items-center gap-1.5 text-xs text-[#5865F2] hover:text-white transition-colors font-medium"
-                >
-                  <Hash className="w-3.5 h-3.5" /> Create Interview Channel &amp; Assign Roles
-                </button>
-              ) : (
-                <div className="flex flex-col gap-3 rounded-lg border border-[#1E1F22] bg-[#0e0f11] p-3">
-                  <p className="text-xs font-bold text-[#B5BAC1] uppercase tracking-wide">Create Interview Channel</p>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#6b7280]">Channel Name</label>
-                    <Input
-                      value={channelName}
-                      onChange={(e) => setChannelName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
-                      placeholder="interview-username"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#6b7280]">Roles to Assign (optional)</label>
-                    <RoleMultiSelect
-                      guildId={guildId}
-                      value={roleIds}
-                      onChange={setRoleIds}
-                    />
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      onClick={handleCreateChannel}
-                      disabled={creating || !channelName.trim()}
-                      className="bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs px-4"
-                    >
-                      <Hash className="w-3.5 h-3.5 mr-1.5" />
-                      {creating ? "Creating…" : "Create Channel"}
-                    </Button>
-                    <Button
-                      onClick={() => setShowChannelForm(false)}
-                      className="bg-transparent border border-[#1E1F22] text-[#6b7280] hover:text-white text-xs px-4"
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+      <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] p-5">
+        {app.status === "pending" ? (
+          <>
+            <Button onClick={() => handle("accepted")} disabled={updating} className="rounded-full"><CheckIcon className="mr-1.5 h-4 w-4" /> Accept</Button>
+            <Button variant="outline" onClick={() => handle("rejected")} disabled={updating} className="rounded-full text-rose-300"><XIcon className="mr-1.5 h-4 w-4" /> Reject</Button>
+          </>
+        ) : app.reviewed_at ? (
+          <p className="text-xs text-muted-foreground">Reviewed {timeAgo(app.reviewed_at)}</p>
+        ) : null}
+        {app.status !== "rejected" && !showChannelForm && (
+          <Button variant="outline" onClick={() => setShowChannelForm(true)} className="ml-auto rounded-full"><Hash className="mr-1.5 h-4 w-4" /> Interview channel</Button>
+        )}
+      </div>
+
+      {app.status !== "rejected" && showChannelForm && (
+        <div className="space-y-3 border-t border-white/[0.06] p-5">
+          <p className="text-sm font-semibold text-white">Create interview channel</p>
+          <div>
+            <label className="mb-1.5 block text-xs text-muted-foreground">Channel name</label>
+            <Input value={channelName} onChange={(e) => setChannelName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} placeholder="interview-username" />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs text-muted-foreground">Roles to assign (optional)</label>
+            <RoleMultiSelect guildId={guildId} value={roleIds} onChange={setRoleIds} />
+          </div>
+          <div className="flex gap-2">
+            <Button onClick={handleCreateChannel} disabled={creating || !channelName.trim()} className="rounded-full">{creating ? "Creating…" : "Create channel"}</Button>
+            <Button variant="ghost" onClick={() => setShowChannelForm(false)} className="rounded-full">Cancel</Button>
+          </div>
         </div>
       )}
     </div>
@@ -254,8 +192,8 @@ function SaveRolesButton({ guildId, acceptRoles }: { guildId: string; acceptRole
   };
 
   return (
-    <Button onClick={handleSave} disabled={saving} className="bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs">
-      {saving ? "Saving…" : "Save Roles"}
+    <Button onClick={handleSave} disabled={saving} size="sm" variant="outline" className="rounded-full">
+      {saving ? "Saving…" : "Save roles"}
     </Button>
   );
 }
@@ -380,172 +318,87 @@ function SetupTab({ guildId }: { guildId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Status banner */}
-      {isLive ? (
-        <div className="flex items-center gap-3 rounded-xl border border-[#57F287]/20 bg-[#57F287]/5 px-4 py-3">
-          <span className="w-2 h-2 rounded-full bg-[#57F287] shrink-0 animate-pulse" />
-          <span className="text-sm text-[#57F287] font-medium">Panel is live</span>
-          <span className="text-xs text-[#6b7280] font-mono ml-1">msg:{config.message_id}</span>
-        </div>
-      ) : (
-        <div className="flex items-center gap-3 rounded-xl border border-[#FEE75C]/20 bg-[#FEE75C]/5 px-4 py-3">
-          <span className="w-2 h-2 rounded-full bg-[#FEE75C] shrink-0" />
-          <span className="text-sm text-[#FEE75C] font-medium">No panel posted yet</span>
-        </div>
-      )}
+      <StatusBanner
+        icon={ClipboardListIcon}
+        active={isLive}
+        title="Application panel"
+        description="Members click a button to apply. Each submission is logged and can be reviewed here."
+        statusLabels={["Live", "Not posted"]}
+      >
+        <Readout label="Panel channel" value={config.channel_id ? "Set" : "Missing"} />
+        <Readout label="Log channel" value={config.log_channel_id ? "Set" : "Missing"} />
+        <Readout label="Interviewers" value={config.interviewer_role_ids.length} />
+        <Readout label="Auto roles" value={Object.values(config.accept_roles).filter(Boolean).length} />
+      </StatusBanner>
 
-      {/* Channels */}
-      <div className="rounded-xl border border-[#1E1F22] bg-[#141518] p-5 flex flex-col gap-5">
-        <h3 className="text-xs font-bold text-[#B5BAC1] uppercase tracking-wider">Channels</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="mb-2 block text-xs font-semibold text-[#B5BAC1] uppercase tracking-wide">
-              Panel Channel <span className="text-[#ED4245]">*</span>
-            </label>
-            <ChannelSelect
-              guildId={guildId}
-              value={config.channel_id}
-              onChange={(v) => set("channel_id", v)}
-              placeholder="Where to post the apply buttons…"
-            />
-            <p className="mt-1 text-[11px] text-[#6b7280]">The channel where the embed with Helper/Staff/Tester buttons will appear.</p>
-          </div>
-          <div>
-            <label className="mb-2 block text-xs font-semibold text-[#B5BAC1] uppercase tracking-wide">
-              Log Channel <span className="text-[#ED4245]">*</span>
-            </label>
-            <ChannelSelect
-              guildId={guildId}
-              value={config.log_channel_id}
-              onChange={(v) => set("log_channel_id", v)}
-              placeholder="Where to send submission logs…"
-            />
-            <p className="mt-1 text-[11px] text-[#6b7280]">Each submitted application is posted here as an embed.</p>
-          </div>
-          <div>
-            <label className="mb-2 block text-xs font-semibold text-[#B5BAC1] uppercase tracking-wide">
-              Interview Category
-            </label>
-            <ChannelSelect
-              guildId={guildId}
-              value={config.interview_category_id}
-              onChange={(v) => set("interview_category_id", v)}
-              placeholder="Category for interview channels…"
-              types={[4]}
-              includeCategories={true}
-            />
-            <p className="mt-1 text-[11px] text-[#6b7280]">Interview channels created from the log button will be placed here.</p>
-          </div>
-          <div className="md:col-span-2">
-            <label className="mb-2 block text-xs font-semibold text-[#B5BAC1] uppercase tracking-wide">
-              Interviewer Roles
-            </label>
-            <RoleMultiSelect
-              guildId={guildId}
-              value={config.interviewer_role_ids}
-              onChange={(ids) => setConfig((p) => ({ ...p, interviewer_role_ids: ids }))}
-            />
-            <p className="mt-1 text-[11px] text-[#6b7280]">These roles will have read & send access in every interview channel created from Discord.</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Embed content */}
-      <div className="rounded-xl border border-[#1E1F22] bg-[#141518] p-5 flex flex-col gap-4">
-        <h3 className="text-xs font-bold text-[#B5BAC1] uppercase tracking-wider">Panel Embed</h3>
-        <div>
-          <label className="mb-2 block text-xs font-semibold text-[#B5BAC1] uppercase tracking-wide">Title</label>
-          <Input
-            value={config.title}
-            onChange={(e) => set("title", e.target.value)}
-            placeholder="📋 Staff Applications"
-          />
-        </div>
-        <div>
-          <label className="mb-2 block text-xs font-semibold text-[#B5BAC1] uppercase tracking-wide">Description</label>
-          <textarea
-            value={config.description}
-            onChange={(e) => set("description", e.target.value)}
-            placeholder="Click a button below to apply…"
-            className="w-full rounded-lg border border-[#1E1F22] bg-[#0e0f11] px-3 py-2 text-sm text-white placeholder:text-[#6b7280] focus:outline-none focus:border-[#5865F2] resize-y min-h-[160px]"
-            style={{ height: "160px" }}
-          />
-        </div>
-
-        {/* Preview */}
-        <div className="rounded-lg border-l-4 border-[#5865F2] bg-[#0e0f11] px-4 py-3">
-          <p className="text-sm font-semibold text-white">{config.title || "📋 Staff Applications"}</p>
-          <p className="text-xs text-[#B5BAC1] mt-1 whitespace-pre-wrap">{config.description || "Click a button below to apply…"}</p>
-          <div className="flex gap-2 mt-3 flex-wrap">
-            {[
-              { label: "🛡️ Apply as Staff", cls: "bg-[#ED4245]/20 text-[#ED4245] border-[#ED4245]/30" },
-              { label: "🧪 Apply as Tester", cls: "bg-[#57F287]/20 text-[#57F287] border-[#57F287]/30" },
-              { label: "🤝 Apply as Helper", cls: "bg-[#5865F2]/20 text-[#5865F2] border-[#5865F2]/30" },
-            ].map(({ label, cls }) => (
-              <span key={label} className={`px-3 py-1 rounded text-xs font-semibold border ${cls}`}>{label}</span>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Accept Roles */}
-      <div className="rounded-xl border border-[#1E1F22] bg-[#141518] p-5 flex flex-col gap-4">
-        <div>
-          <h3 className="text-xs font-bold text-[#B5BAC1] uppercase tracking-wider">Auto-Assign Roles on Accept</h3>
-          <p className="text-[11px] text-[#6b7280] mt-1">When you accept an application, the matching role is automatically given to that user.</p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {([
-            { key: "staff",  label: "🛡️ Staff Role",  color: "text-[#ED4245]" },
-            { key: "tester", label: "🧪 Tester Role", color: "text-[#57F287]" },
-            { key: "helper", label: "🤝 Helper Role", color: "text-[#5865F2]" },
-          ] as const).map(({ key, label, color }) => (
-            <div key={key}>
-              <label className={`mb-2 block text-xs font-semibold uppercase tracking-wide ${color}`}>{label}</label>
-              <RoleMultiSelect
-                guildId={guildId}
-                value={config.accept_roles[key] ? [config.accept_roles[key]] : []}
-                onChange={(ids) => setConfig((p) => ({ ...p, accept_roles: { ...p.accept_roles, [key]: ids[0] || "" } }))}
-              />
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-7">
+          <SettingCard icon={Hash} title="Channels" description="Where the panel and logs go.">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-2 block text-sm font-medium text-white">Panel channel *</label>
+                <ChannelSelect guildId={guildId} value={config.channel_id} onChange={(v) => set("channel_id", v)} placeholder="Where to post the apply buttons…" />
+              </div>
+              <div>
+                <label className="mb-2 block text-sm font-medium text-white">Log channel *</label>
+                <ChannelSelect guildId={guildId} value={config.log_channel_id} onChange={(v) => set("log_channel_id", v)} placeholder="Where to send submissions…" />
+              </div>
+              <div>
+                <label className="mb-2 block text-sm font-medium text-white">Interview category</label>
+                <ChannelSelect guildId={guildId} value={config.interview_category_id} onChange={(v) => set("interview_category_id", v)} placeholder="Category for interview channels…" types={[4]} includeCategories={true} />
+              </div>
+              <div>
+                <label className="mb-2 block text-sm font-medium text-white">Interviewer roles</label>
+                <RoleMultiSelect guildId={guildId} value={config.interviewer_role_ids} onChange={(ids) => setConfig((p) => ({ ...p, interviewer_role_ids: ids }))} />
+              </div>
             </div>
-          ))}
-        </div>
-        <div>
-          <SaveRolesButton guildId={guildId} acceptRoles={config.accept_roles} />
-        </div>
-      </div>
+          </SettingCard>
 
-      {/* Actions */}
-      <div className="flex gap-3 flex-wrap">
-        {isLive ? (
-          <>
-            <Button
-              onClick={handlePost}
-              disabled={posting}
-              className="bg-[#5865F2] hover:bg-[#4752C4] text-white"
-            >
-              <SendIcon className="w-4 h-4 mr-2" />
-              {posting ? "Updating…" : "Update Panel"}
-            </Button>
-            <Button
-              onClick={handleDelete}
-              disabled={deleting}
-              className="bg-[#ED4245]/15 hover:bg-[#ED4245]/25 border border-[#ED4245]/40 text-[#ED4245]"
-            >
-              <Trash2Icon className="w-4 h-4 mr-2" />
-              {deleting ? "Deleting…" : "Delete Panel"}
-            </Button>
-          </>
-        ) : (
-          <Button
-            onClick={handlePost}
-            disabled={posting || !config.channel_id || !config.log_channel_id}
-            className="bg-[#5865F2] hover:bg-[#4752C4] text-white"
-          >
-            <SendIcon className="w-4 h-4 mr-2" />
-            {posting ? "Posting…" : "Post Panel to Discord"}
-          </Button>
-        )}
+          <SettingCard icon={ShieldIcon} title="Roles on accept" description="Given automatically when you accept that position." aside={<SaveRolesButton guildId={guildId} acceptRoles={config.accept_roles} />}>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {([
+                { key: "staff", label: "🛡️ Staff" },
+                { key: "tester", label: "🧪 Tester" },
+                { key: "helper", label: "🤝 Helper" },
+              ] as const).map(({ key, label }) => (
+                <div key={key}>
+                  <label className="mb-2 block text-sm font-medium text-white">{label}</label>
+                  <RoleMultiSelect guildId={guildId} value={config.accept_roles[key] ? [config.accept_roles[key]] : []} onChange={(ids) => setConfig((p) => ({ ...p, accept_roles: { ...p.accept_roles, [key]: ids[0] || "" } }))} />
+                </div>
+              ))}
+            </div>
+          </SettingCard>
+        </div>
+
+        <div className="space-y-6 xl:sticky xl:top-20 xl:col-span-5">
+          <SettingCard icon={SendIcon} title="Panel message" description="Title and text above the buttons.">
+            <div className="space-y-4">
+              <Input value={config.title} onChange={(e) => set("title", e.target.value)} placeholder="📋 Staff Applications" />
+              <textarea value={config.description} onChange={(e) => set("description", e.target.value)} placeholder="Click a button below to apply…" className="min-h-[120px] w-full resize-y rounded-xl px-3 py-2 text-sm" />
+              <div className="rounded-xl bg-[#313338] p-4">
+                <div className="border-l-4 border-white/40 pl-3">
+                  <p className="text-sm font-semibold text-white">{config.title || "📋 Staff Applications"}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-xs text-[#dbdee1]">{config.description || "Click a button below to apply…"}</p>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {["🛡️ Apply as Staff", "🧪 Apply as Tester", "🤝 Apply as Helper"].map((l) => (
+                    <span key={l} className="rounded bg-[#4e5058] px-3 py-1.5 text-xs font-medium text-white">{l}</span>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {isLive ? (
+                  <>
+                    <Button onClick={handlePost} disabled={posting} className="rounded-full"><SendIcon className="mr-1.5 h-4 w-4" />{posting ? "Updating…" : "Update panel"}</Button>
+                    <Button variant="outline" onClick={handleDelete} disabled={deleting} className="rounded-full text-rose-300"><Trash2Icon className="mr-1.5 h-4 w-4" />{deleting ? "Deleting…" : "Delete panel"}</Button>
+                  </>
+                ) : (
+                  <Button onClick={handlePost} disabled={posting || !config.channel_id || !config.log_channel_id} className="rounded-full"><SendIcon className="mr-1.5 h-4 w-4" />{posting ? "Posting…" : "Post panel to Discord"}</Button>
+                )}
+              </div>
+            </div>
+          </SettingCard>
+        </div>
       </div>
     </div>
   );
@@ -601,58 +454,53 @@ function ApplicationsTab({ guildId }: { guildId: string }) {
     return true;
   });
 
+  const [selectedId, setSelectedId] = useState<string>("");
+  const selected = filtered.find((a) => a.id === selectedId) || filtered[0];
+
   return (
-    <div className="flex flex-col gap-4">
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          { label: "Total", value: apps.length, color: "text-white" },
-          { label: "Pending", value: counts.pending, color: "text-[#FEE75C]" },
-          { label: "Accepted", value: counts.accepted, color: "text-[#57F287]" },
-          { label: "Rejected", value: counts.rejected, color: "text-[#ED4245]" },
-        ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-[#1E1F22] bg-[#141518] px-4 py-3">
-            <p className="text-xs text-[#6b7280] uppercase tracking-wide">{s.label}</p>
-            <p className={`text-2xl font-bold mt-0.5 ${s.color}`}>{s.value}</p>
-          </div>
-        ))}
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatCard label="Total" value={apps.length} icon={ListIcon} />
+        <StatCard label="Pending" value={counts.pending} icon={ClockIcon} />
+        <StatCard label="Accepted" value={counts.accepted} icon={CheckIcon} />
+        <StatCard label="Rejected" value={counts.rejected} icon={XIcon} />
       </div>
 
-      {/* Filters + Refresh */}
-      <div className="flex flex-wrap gap-3 items-center">
-        <div className="flex items-center gap-1 bg-[#141518] border border-[#1E1F22] rounded-xl p-1">
-          {POS_TABS.map((t) => (
-            <button key={t} onClick={() => setPosFilter(t)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${posFilter === t ? "bg-[#5865F2] text-white" : "text-[#6b7280] hover:text-white"}`}>
-              {t === "all" ? "All Positions" : `${POSITION_META[t as keyof typeof POSITION_META]?.emoji} ${t.charAt(0).toUpperCase() + t.slice(1)}`}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-1 bg-[#141518] border border-[#1E1F22] rounded-xl p-1">
-          {STATUS_TABS.map((t) => (
-            <button key={t} onClick={() => setStatusFilter(t)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${statusFilter === t ? "bg-[#5865F2] text-white" : "text-[#6b7280] hover:text-white"}`}>
-              {t === "all" ? "All Statuses" : t.charAt(0).toUpperCase() + t.slice(1)}
-            </button>
-          ))}
-        </div>
-        <Button onClick={load} className="ml-auto bg-[#1E1F22] hover:bg-[#2B2D31] text-[#B5BAC1] border border-[#1E1F22] text-xs">
-          Refresh
-        </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented value={statusFilter} onChange={setStatusFilter} options={STATUS_TABS.map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))} />
+        <Segmented value={posFilter} onChange={setPosFilter} options={POS_TABS.map((t) => ({ value: t, label: t === "all" ? "All roles" : t.charAt(0).toUpperCase() + t.slice(1) }))} />
+        <Button variant="outline" size="sm" className="ml-auto rounded-full" onClick={load}>Refresh</Button>
       </div>
 
-      {/* List */}
       {loading ? (
-        <div className="py-16 text-center text-[#6b7280] text-sm">Loading applications…</div>
+        <div className="py-16 text-center text-sm text-muted-foreground">Loading applications…</div>
       ) : filtered.length === 0 ? (
-        <div className="py-16 text-center text-[#6b7280] text-sm">
-          {apps.length === 0 ? "No applications yet. Set up and post a panel in the Setup tab." : "No applications match the current filters."}
+        <div className="rounded-2xl border border-dashed border-white/10 py-16 text-center text-sm text-muted-foreground">
+          {apps.length === 0 ? "No applications yet. Post a panel in the Panel tab." : "No applications match these filters."}
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
-          {filtered.map((app) => (
-            <ApplicationCard key={app.id} app={app} guildId={guildId} onUpdateStatus={handleUpdateStatus} />
-          ))}
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          <ul className="space-y-1.5 xl:col-span-4">
+            {filtered.map((app) => {
+              const on = selected?.id === app.id;
+              const st = STATUS_META[app.status];
+              return (
+                <li key={app.id}>
+                  <button type="button" onClick={() => setSelectedId(app.id)} className={`flex w-full items-center gap-3 rounded-xl p-3 text-left transition ${on ? "bg-white/[0.10]" : "bg-card hover:bg-white/[0.05]"}`}>
+                    <img src={app.avatar_url} alt="" className="h-9 w-9 shrink-0 rounded-full" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-white">{app.display_name}</p>
+                      <p className="text-xs text-muted-foreground">{POSITION_META[app.position].label} · {timeAgo(app.submitted_at)}</p>
+                    </div>
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${app.status === "pending" ? "bg-amber-400" : app.status === "accepted" ? "bg-emerald-400" : "bg-rose-400"}`} title={st.label} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="xl:col-span-8">
+            {selected && <ApplicationCard key={selected.id} app={selected} guildId={guildId} onUpdateStatus={handleUpdateStatus} />}
+          </div>
         </div>
       )}
     </div>
@@ -665,32 +513,12 @@ type Tab = "setup" | "applications";
 
 export default function ApplicationsPage({ params }: { params: Promise<{ guildId: string }> }) {
   const { guildId } = use(params);
-  const [tab, setTab] = useState<Tab>("setup");
+  const [tab, setTab] = useState<Tab>("applications");
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-6">
-      <DashboardPageHero
-        icon={ClipboardListIcon}
-        title="Staff Applications"
-        subtitle="Configure your application panel and review submitted applications."
-      />
-
-      {/* Tab switcher */}
-      <div className="flex gap-1 bg-[#141518] border border-[#1E1F22] rounded-xl p-1 w-fit">
-        <button
-          onClick={() => setTab("setup")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === "setup" ? "bg-[#5865F2] text-white" : "text-[#6b7280] hover:text-white"}`}
-        >
-          <SettingsIcon className="w-4 h-4" /> Setup
-        </button>
-        <button
-          onClick={() => setTab("applications")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === "applications" ? "bg-[#5865F2] text-white" : "text-[#6b7280] hover:text-white"}`}
-        >
-          <ListIcon className="w-4 h-4" /> Applications
-        </button>
-      </div>
-
+    <div className="flex flex-col gap-6 pb-12">
+      <PageTitle icon={ClipboardListIcon} title="Staff applications" description="Review submissions and manage the application panel." />
+      <UnderlineTabs value={tab} onChange={setTab} tabs={[{ value: "applications", label: "Review", icon: ListIcon }, { value: "setup", label: "Panel", icon: SettingsIcon }]} />
       {tab === "setup" ? <SetupTab guildId={guildId} /> : <ApplicationsTab guildId={guildId} />}
     </div>
   );

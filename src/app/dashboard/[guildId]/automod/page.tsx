@@ -8,10 +8,10 @@ import { fetchApi } from "@/lib/api";
 import { toDashboardErrorState, type DashboardErrorState } from "@/lib/dashboard-errors";
 import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleMultiSelect, ChannelMultiSelect } from "@/components/ui/discord-selects";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, SettingCard, OptionTiles, SaveBar, SwitchRow, UnderlineTabs } from "@/components/ui/kit";
 import { DashboardErrorBanner } from "@/components/ui/dashboard-error-banner";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { ShieldAlertIcon, PlusIcon, XIcon, FlaskConical, CheckCircle2, XCircle } from "lucide-react";
+import { ShieldAlertIcon, PlusIcon, XIcon, FlaskConical, CheckCircle2, XCircle, LinkIcon, ImageIcon, GavelIcon, TrashIcon, TimerIcon, LogOutIcon, BanIcon, ShieldCheckIcon } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -93,8 +93,8 @@ function TagInput({
 
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-discord-text-muted">{label}</label>
-      {hint && <p className="mb-2 text-xs text-discord-text-muted/70">{hint}</p>}
+      <label className="mb-1 block text-sm font-medium text-muted-foreground">{label}</label>
+      {hint && <p className="mb-2 text-xs text-muted-foreground/70">{hint}</p>}
       <div className="flex gap-2 mb-2">
         <Input
           value={draft}
@@ -111,12 +111,12 @@ function TagInput({
           {values.map((v) => (
             <span
               key={v}
-              className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs text-discord-text"
+              className="flex items-center gap-1 rounded-md border border-border bg-white/5 px-2.5 py-0.5 text-xs text-foreground"
             >
               {v}
               <button
                 onClick={() => onChange(values.filter((x) => x !== v))}
-                className="ml-0.5 text-discord-text-muted hover:text-red-400 transition-colors"
+                className="ml-0.5 text-muted-foreground hover:text-red-400 transition-colors"
               >
                 <XIcon className="h-3 w-3" />
               </button>
@@ -142,8 +142,8 @@ function HashInput({ values, onChange }: { values: string[]; onChange: (v: strin
 
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-discord-text-muted">Blocked Image Hashes (SHA-256)</label>
-      <p className="mb-2 text-xs text-discord-text-muted/70">
+      <label className="mb-1 block text-sm font-medium text-muted-foreground">Blocked Image Hashes (SHA-256)</label>
+      <p className="mb-2 text-xs text-muted-foreground/70">
         Paste the SHA-256 fingerprint of a known scam image. The bot will delete any upload matching it exactly.
       </p>
       <div className="flex gap-2 mb-2">
@@ -161,9 +161,9 @@ function HashInput({ values, onChange }: { values: string[]; onChange: (v: strin
       {values.length > 0 && (
         <div className="space-y-1">
           {values.map((v) => (
-            <div key={v} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs text-discord-text">
+            <div key={v} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-white/5 px-3 py-1.5 font-mono text-xs text-foreground">
               <span className="truncate">{v}</span>
-              <button onClick={() => onChange(values.filter((x) => x !== v))} className="text-discord-text-muted hover:text-red-400 shrink-0">
+              <button onClick={() => onChange(values.filter((x) => x !== v))} className="text-muted-foreground hover:text-red-400 shrink-0">
                 <XIcon className="h-3 w-3" />
               </button>
             </div>
@@ -178,8 +178,8 @@ function HashInput({ values, onChange }: { values: string[]; onChange: (v: strin
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6 space-y-4">
-      <h2 className="text-base font-bold text-white">{title}</h2>
+    <div className="rounded-xl border border-border bg-[#15171c] p-6 space-y-4">
+      <h2 className="text-base font-semibold text-white">{title}</h2>
       {children}
     </div>
   );
@@ -202,6 +202,7 @@ export default function AutoModPage({ params }: { params: Promise<{ guildId: str
   const [testText, setTestText] = useState("");
   const [testResult, setTestResult] = useState<null | { triggered: boolean; reason: string; action?: string; url?: string }>(null);
   const [testing, setTesting] = useState(false);
+  const [tab, setTab] = useState<"links" | "images" | "response">("links");
 
   const loadConfig = useCallback(() => {
     setLoadError(null);
@@ -286,36 +287,7 @@ export default function AutoModPage({ params }: { params: Promise<{ guildId: str
   };
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      {/* ── Hero ── */}
-      <DashboardPageHero
-        icon={ShieldAlertIcon}
-        title="Auto Moderation"
-        subtitle="Automatically detect and act on scam links and prohibited images. Configure actions, exemptions, and domain lists."
-        stats={[
-          { label: "Status", value: config.enabled ? "Active" : "Disabled" },
-          { label: "Action", value: config.action.charAt(0).toUpperCase() + config.action.slice(1) },
-          { label: "Blocked Domains", value: config.blocked_domains.length },
-          { label: "Whitelist", value: config.whitelist_domains.length },
-        ]}
-        actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            {lastLoadedAt && (
-              <span className="text-xs text-discord-text-muted">
-                Loaded {new Date().getTime() - lastLoadedAt.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
-            </Button>
-          </div>
-        }
-      />
+    <div className="flex flex-col gap-6 pb-28">
       {loadError && (
         <DashboardErrorBanner
           message={loadError.message}
@@ -325,235 +297,151 @@ export default function AutoModPage({ params }: { params: Promise<{ guildId: str
         />
       )}
 
-      {/* ── General Settings ── */}
-      <Section title="General Settings">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              id="automod-enabled"
-              checked={config.enabled}
-              onChange={(e) => update("enabled", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-            />
-            Enable Auto Moderation
-          </label>
+      <StatusBanner
+        icon={ShieldAlertIcon}
+        active={config.enabled}
+        title="Auto Moderation"
+        description="Catch scam links and known bad images before anyone clicks them."
+        onToggle={(v) => update("enabled", v)}
+      >
+        <Readout label="Action" value={config.action.charAt(0).toUpperCase() + config.action.slice(1) + (config.action === "timeout" ? ` · ${config.timeout_minutes}m` : "")} />
+        <Readout label="Blocked domains" value={config.blocked_domains.length} />
+        <Readout label="Allowed domains" value={config.whitelist_domains.length} />
+        <Readout label="Blocked images" value={config.blocked_image_hashes.length} />
+      </StatusBanner>
 
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              id="automod-dm"
-              checked={config.dm_user_on_action}
-              onChange={(e) => update("dm_user_on_action", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-            />
-            DM user when their message is removed
-          </label>
-        </div>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-8">
+          <UnderlineTabs
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: "links", label: "Links", icon: LinkIcon },
+              { value: "images", label: "Images", icon: ImageIcon },
+              { value: "response", label: "Response & exemptions", icon: GavelIcon },
+            ]}
+          />
 
-        {/* Action selector */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Action</label>
-            <select
-              id="automod-action"
-              value={config.action}
-              onChange={(e) => update("action", e.target.value as AutoModConfig["action"])}
-              className="flex h-10 w-full rounded-xl border border-white/14 bg-[#0c1825]/92 px-3 py-2 text-sm text-discord-text"
-            >
-              <option value="delete">🗑️ Delete message only</option>
-              <option value="timeout">⏱️ Delete + Timeout user</option>
-              <option value="kick">👢 Delete + Kick user</option>
-              <option value="ban">🔨 Delete + Ban user</option>
-            </select>
-          </div>
+          {tab === "links" && (
+            <>
+              <SettingCard icon={LinkIcon} title="Link scanning" description="Inspect every URL posted in chat.">
+                <div className="space-y-4">
+                  <SwitchRow title="Scan links" description="Check messages for scam and phishing URLs" checked={config.scan_links} onChange={(v) => update("scan_links", v)} />
+                  {config.scan_links && (
+                    <div className="rounded-xl bg-white/[0.04] p-4 text-sm">
+                      <p className="mb-2 font-medium text-white">Always blocked (built in)</p>
+                      <ul className="space-y-1 text-xs text-muted-foreground">
+                        <li>Discord Nitro gift scams (discord.gift, dlscord.*, discrord.*…)</li>
+                        <li>&quot;Free Nitro&quot; / &quot;Nitro Giveaway&quot; text in any URL</li>
+                        <li>Steam Community free-offer phishing pages</li>
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </SettingCard>
+              {config.scan_links && (
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                  <SettingCard icon={BanIcon} title="Blocked domains" description="Always removed.">
+                    <TagInput label="" values={config.blocked_domains} onChange={(v) => update("blocked_domains", v)} placeholder="evil-site.com" />
+                  </SettingCard>
+                  <SettingCard icon={ShieldCheckIcon} title="Allowed domains" description="Never flagged, even on a pattern match.">
+                    <TagInput label="" values={config.whitelist_domains} onChange={(v) => update("whitelist_domains", v)} placeholder="yoursite.com" />
+                  </SettingCard>
+                </div>
+              )}
+            </>
+          )}
 
-          {config.action === "timeout" && (
-            <div>
-              <label className="mb-2 block text-sm font-medium text-discord-text-muted">
-                Timeout Duration (minutes)
-              </label>
-              <Input
-                id="automod-timeout-minutes"
-                type="number"
-                min={1}
-                max={40320}
-                value={config.timeout_minutes}
-                onChange={(e) => update("timeout_minutes", Math.max(1, Number(e.target.value || 10)))}
-              />
-            </div>
+          {tab === "images" && (
+            <SettingCard icon={ImageIcon} title="Image scanning" description="The bot fingerprints every upload (SHA-256) and removes exact matches to your blocklist.">
+              <div className="space-y-4">
+                <SwitchRow title="Scan images" description="Compare uploads against the blocked hash list" checked={config.scan_images} onChange={(v) => update("scan_images", v)} />
+                {config.scan_images && <HashInput values={config.blocked_image_hashes} onChange={(v) => update("blocked_image_hashes", v)} />}
+              </div>
+            </SettingCard>
+          )}
+
+          {tab === "response" && (
+            <>
+              <SettingCard icon={GavelIcon} title="Action" description="What happens to the message and its author.">
+                <OptionTiles<AutoModConfig["action"]>
+                  value={config.action}
+                  onChange={(v) => update("action", v)}
+                  options={[
+                    { value: "delete", label: "Delete", description: "Remove the message", icon: TrashIcon },
+                    { value: "timeout", label: "Timeout", description: "Delete and mute", icon: TimerIcon, tone: "warning" },
+                    { value: "kick", label: "Kick", description: "Delete and remove", icon: LogOutIcon, tone: "danger" },
+                    { value: "ban", label: "Ban", description: "Delete and ban", icon: BanIcon, tone: "danger" },
+                  ]}
+                />
+                {config.action === "timeout" && (
+                  <div className="mt-4 max-w-xs">
+                    <label className="mb-2 block text-sm font-medium text-white">Timeout length (minutes)</label>
+                    <Input id="automod-timeout-minutes" type="number" min={1} max={40320} value={config.timeout_minutes} onChange={(e) => update("timeout_minutes", Math.max(1, Number(e.target.value || 10)))} />
+                  </div>
+                )}
+              </SettingCard>
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <SettingCard icon={ShieldAlertIcon} title="Notifications" description="Tell the member and your staff.">
+                  <div className="space-y-4">
+                    <SwitchRow title="DM the member" description="Explain why the message was removed" checked={config.dm_user_on_action} onChange={(v) => update("dm_user_on_action", v)} />
+                    {config.dm_user_on_action && (
+                      <Textarea id="automod-dm-message" value={config.dm_message} onChange={(e) => update("dm_message", e.target.value)} rows={3} placeholder="Message sent to the user…" />
+                    )}
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-white">Log channel <span className="font-normal text-muted-foreground">(optional)</span></label>
+                      <ChannelSelect guildId={guildId} value={config.log_channel_id} onChange={(id) => update("log_channel_id", id)} placeholder="Select a channel…" />
+                    </div>
+                  </div>
+                </SettingCard>
+                <SettingCard icon={ShieldCheckIcon} title="Exemptions" description="Never scanned.">
+                  <div className="space-y-4">
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-white">Roles</label>
+                      <RoleMultiSelect guildId={guildId} value={config.exempt_role_ids} onChange={(ids) => update("exempt_role_ids", ids)} />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-white">Channels</label>
+                      <ChannelMultiSelect guildId={guildId} value={config.exempt_channel_ids} onChange={(ids) => update("exempt_channel_ids", ids)} />
+                    </div>
+                  </div>
+                </SettingCard>
+              </div>
+            </>
           )}
         </div>
 
-        {/* DM message */}
-        {config.dm_user_on_action && (
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">DM Message</label>
-            <Textarea
-              id="automod-dm-message"
-              value={config.dm_message}
-              onChange={(e) => update("dm_message", e.target.value)}
-              rows={2}
-              placeholder="Message sent to the user when their message is removed…"
-            />
-          </div>
-        )}
-
-        {/* Log channel */}
-        <div>
-          <label className="mb-2 block text-sm font-medium text-discord-text-muted">
-            Log Channel <span className="text-discord-text-muted/60 font-normal">(optional)</span>
-          </label>
-          <ChannelSelect
-            guildId={guildId}
-            value={config.log_channel_id}
-            onChange={(id) => update("log_channel_id", id)}
-            placeholder="Select a channel for action logs…"
-          />
-        </div>
-      </Section>
-
-      {/* ── Scope / Exemptions ── */}
-      <Section title="Exemptions">
-        <p className="text-xs text-discord-text-muted/70 -mt-2">
-          Messages from users with any exempt role, or posted in any exempt channel, will never be scanned.
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Exempt Roles</label>
-            <RoleMultiSelect
-              guildId={guildId}
-              value={config.exempt_role_ids}
-              onChange={(ids) => update("exempt_role_ids", ids)}
-            />
-          </div>
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Exempt Channels</label>
-            <ChannelMultiSelect
-              guildId={guildId}
-              value={config.exempt_channel_ids}
-              onChange={(ids) => update("exempt_channel_ids", ids)}
-            />
-          </div>
-        </div>
-      </Section>
-
-      {/* ── Link Scanning ── */}
-      <Section title="Link Scanning">
-        <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-          <input
-            type="checkbox"
-            id="automod-scan-links"
-            checked={config.scan_links}
-            onChange={(e) => update("scan_links", e.target.checked)}
-            className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-          />
-          Enable link scanning
-        </label>
-
-        {config.scan_links && (
-          <div className="rounded-lg border border-discord-blurple/20 bg-discord-blurple/5 px-4 py-3 text-xs text-discord-text-muted space-y-1">
-            <p className="font-semibold text-discord-text">Always-blocked patterns (built-in):</p>
-            <p>• Discord Nitro gift scams <span className="opacity-60">(discord.gift, discordapp.gift, dlscord.*, discrord.*…)</span></p>
-            <p>• "Free Nitro" / "Nitro Giveaway" text in any URL</p>
-            <p>• Steam Community free-offer phishing pages</p>
-          </div>
-        )}
-
-        {config.scan_links && (
-          <div className="space-y-5">
-            <TagInput
-              label="Blocked Domains"
-              hint="Additional domains to always block. Enter just the domain (e.g. evil-site.com)."
-              values={config.blocked_domains}
-              onChange={(v) => update("blocked_domains", v)}
-              placeholder="evil-site.com"
-            />
-            <TagInput
-              label="Whitelisted Domains"
-              hint="Domains that are always safe and will never be flagged, even if they match a blocked pattern."
-              values={config.whitelist_domains}
-              onChange={(v) => update("whitelist_domains", v)}
-              placeholder="yoursite.com"
-            />
-          </div>
-        )}
-      </Section>
-
-      {/* ── Image Scanning ── */}
-      <Section title="Image Scanning">
-        <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-          <input
-            type="checkbox"
-            id="automod-scan-images"
-            checked={config.scan_images}
-            onChange={(e) => update("scan_images", e.target.checked)}
-            className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-          />
-          Enable image scanning (hash blocklist)
-        </label>
-
-        <p className="text-xs text-discord-text-muted/70">
-          When enabled, the bot computes the SHA-256 fingerprint of every uploaded image and compares it
-          against your blocked-hash list. Matching images are auto-removed.
-        </p>
-
-        {config.scan_images && (
-          <HashInput
-            values={config.blocked_image_hashes}
-            onChange={(v) => update("blocked_image_hashes", v)}
-          />
-        )}
-      </Section>
-
-      {/* ── Test Config ── */}
-      <Section title="Test Configuration">
-        <p className="text-xs text-discord-text-muted/70 -mt-2">
-          Paste a message containing a suspicious link to see exactly what the bot would do — no real action is taken.
-        </p>
-
-        <div className="flex gap-2">
-          <Input
-            id="automod-test-input"
-            value={testText}
-            onChange={(e) => setTestText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") handleTest(); }}
-            placeholder="e.g. hey claim your free nitro at discord.gift/abc123"
-          />
-          <Button onClick={handleTest} disabled={testing || !testText.trim()} className="shrink-0">
-            <FlaskConical className="h-4 w-4 mr-1.5" />
-            {testing ? "Testing…" : "Test"}
-          </Button>
-        </div>
-
-        {testResult && (
-          <div
-            className={`flex items-start gap-3 rounded-xl border p-4 text-sm ${
-              testResult.triggered
-                ? "border-red-500/30 bg-red-500/10 text-red-300"
-                : "border-green-500/30 bg-green-500/10 text-green-300"
-            }`}
-          >
-            {testResult.triggered ? (
-              <XCircle className="h-5 w-5 mt-0.5 shrink-0 text-red-400" />
-            ) : (
-              <CheckCircle2 className="h-5 w-5 mt-0.5 shrink-0 text-green-400" />
-            )}
-            <div className="space-y-0.5">
-              <p className="font-semibold">{testResult.triggered ? "Would trigger!" : "No threat detected"}</p>
-              <p className="opacity-80">{testResult.reason}</p>
-              {testResult.triggered && testResult.action && (
-                <p className="opacity-70">
-                  Action: <span className="font-medium">{actionLabel[testResult.action] ?? testResult.action}</span>
-                </p>
-              )}
-              {testResult.url && (
-                <p className="font-mono text-xs opacity-60 break-all">Flagged URL: {testResult.url}</p>
+        <div className="xl:sticky xl:top-20 xl:col-span-4">
+          <SettingCard icon={FlaskConical} title="Test lab" description="Paste a message to see what the bot would do. Nothing is actually actioned.">
+            <div className="space-y-3">
+              <Textarea
+                id="automod-test-input"
+                value={testText}
+                onChange={(e) => setTestText(e.target.value)}
+                rows={4}
+                placeholder="hey claim your free nitro at discord.gift/abc123"
+              />
+              <Button onClick={handleTest} disabled={testing || !testText.trim()} className="w-full rounded-full">
+                <FlaskConical className="mr-1.5 h-4 w-4" />
+                {testing ? "Testing…" : "Run test"}
+              </Button>
+              {testResult && (
+                <div className={`flex items-start gap-3 rounded-xl p-4 text-sm ${testResult.triggered ? "bg-rose-500/10 text-rose-300" : "bg-emerald-500/10 text-emerald-300"}`}>
+                  {testResult.triggered ? <XCircle className="mt-0.5 h-5 w-5 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />}
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-semibold">{testResult.triggered ? "Would trigger" : "No threat detected"}</p>
+                    <p className="opacity-80">{testResult.reason}</p>
+                    {testResult.triggered && testResult.action && <p className="opacity-70">Action: {actionLabel[testResult.action] ?? testResult.action}</p>}
+                    {testResult.url && <p className="break-all font-mono text-xs opacity-60">{testResult.url}</p>}
+                  </div>
+                </div>
               )}
             </div>
-          </div>
-        )}
-      </Section>
+          </SettingCard>
+        </div>
+      </div>
+
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} />
     </div>
   );
 }

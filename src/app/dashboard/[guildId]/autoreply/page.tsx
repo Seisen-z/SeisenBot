@@ -8,7 +8,7 @@ import { toDashboardErrorState, type DashboardErrorState } from "@/lib/dashboard
 import { useToast } from "@/components/ui/toast";
 import { ChannelMultiSelect } from "@/components/ui/discord-selects";
 import { AdvancedEmbedEditor } from "@/components/ui/embed-editor";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { PageTitle, Panel, Tile, Chip, Board, Drawer, ViewSwitch, EmptyPanel } from "@/components/ui/kit";
 import { DashboardErrorBanner } from "@/components/ui/dashboard-error-banner";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
 import {
@@ -46,6 +46,7 @@ export default function AutoReplyPage({ params }: { params: Promise<{ guildId: s
   const { toast } = useToast();
 
   const [rules, setRules] = useState<any[]>([]);
+  const [view, setView] = useState<"board" | "list">("board");
   const [activeIdx, setActiveIdx] = useState<number>(-1);
   const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
   const [initialLoadComplete, setInitialLoadComplete] = useState(false);
@@ -83,7 +84,7 @@ export default function AutoReplyPage({ params }: { params: Promise<{ guildId: s
           return rule;
         });
         setRules(r);
-        if (r.length > 0) setActiveIdx(0);
+        // no auto-open: user picks a card
       })
       .catch((err: any) => {
         setLoadError(toDashboardErrorState(err, "Failed to load Auto Replies."));
@@ -191,7 +192,7 @@ export default function AutoReplyPage({ params }: { params: Promise<{ guildId: s
       const idx = promptState.targetIdx;
       const nextRules = rules.filter((_, i) => i !== idx);
       setRules(nextRules);
-      setActiveIdx(nextRules.length > 0 ? 0 : -1);
+      setActiveIdx(-1);
       await persistRules(nextRules);
       toast("Rule deleted", "success");
     }
@@ -201,12 +202,43 @@ export default function AutoReplyPage({ params }: { params: Promise<{ guildId: s
   const categories = parseRules(rules);
   const activeRule = activeIdx >= 0 && activeIdx < rules.length ? rules[activeIdx] : null;
 
+  const promptNewRule = (cat: string) =>
+    setPromptState({ open: true, title: cat === DEFAULT_CATEGORY ? "Create Auto Reply Rule" : `Add Rule to ${cat}`, label: "Rule Name", targetCat: cat, actionType: "new_rule" });
+
+  const boardColumns = Object.entries(categories).map(([categoryName, ruleIndices]) => ({
+    id: categoryName,
+    title: categoryName,
+    onAdd: () => promptNewRule(categoryName),
+    addLabel: "New rule",
+    cards: ruleIndices.map((idx) => {
+      const rule = rules[idx];
+      const displayName = rule.name || (rule.keywords && rule.keywords.length > 0 ? rule.keywords.join(", ") : `Rule #${idx + 1}`);
+      return {
+        id: String(idx),
+        title: displayName,
+        preview: (rule.reply_message || rule.embed_title || rule.embed_description || "").trim() || "No reply set",
+        status: rule.keywords?.length ? { tone: "success" as const, label: "Active" } : { tone: "warning" as const, label: "Needs keywords" },
+        chips: (rule.keywords || []).slice(0, 4),
+        footer: rule.delete_after ? `Deletes after ${rule.delete_after}s` : undefined,
+        menu: [
+          { label: "Rename", onClick: () => setPromptState({ open: true, title: "Rename Rule", label: "New Name", defaultValue: displayName, targetIdx: idx, actionType: "rename_rule" }) },
+          { label: "Delete", danger: true, onClick: () => setPromptState({ open: true, title: "Delete Rule", label: `Type "${displayName}" to confirm deletion:`, defaultValue: displayName, targetIdx: idx, actionType: "delete_rule" }) },
+        ],
+      };
+    }),
+  }));
+
   return (
     <div className="space-y-6 pb-12">
-      <DashboardPageHero
+      <PageTitle
         icon={MessageSquareIcon}
-        title="Auto Reply System"
-        subtitle="Define smart keyword rules, group them into categories, set target channels, and build rich reply templates."
+        title="Auto Reply"
+        description="Keyword rules that answer automatically, with filters and rich reply templates."
+        actions={
+          <Button size="sm" className="rounded-full" onClick={() => promptNewRule(DEFAULT_CATEGORY)}>
+            <PlusIcon className="h-3.5 w-3.5" /> New rule
+          </Button>
+        }
       />
 
       {loadError && (
@@ -218,322 +250,114 @@ export default function AutoReplyPage({ params }: { params: Promise<{ guildId: s
         />
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Sidebar: Categories & Auto Reply Rules */}
-        <div className="lg:col-span-4 xl:col-span-3">
-          <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4.5 backdrop-blur-xl shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-slate-200 via-slate-400 to-slate-200 bg-clip-text text-transparent">
-                Rule Categories
-              </h3>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2.5 text-xs text-blue-400 hover:bg-blue-500/10 transition-all duration-200 rounded-lg font-medium"
-                onClick={() =>
-                  setPromptState({
-                    open: true,
-                    title: "Create Category",
-                    label: "Category Name",
-                    actionType: "new_cat",
-                  })
-                }
-              >
-                <PlusIcon className="mr-1 h-3.5 w-3.5" /> Category
-              </Button>
-            </div>
+      <ViewSwitch value={view} onChange={setView}>
+        <span className="text-xs text-muted-foreground">{rules.length} rules · {rules.filter((r: any) => r.keywords?.length).length} active</span>
+      </ViewSwitch>
 
-            <div className="space-y-3">
-              {Object.keys(categories).length === 0 && (
-                <div className="p-4 text-center text-xs text-slate-500 rounded-xl border border-white/5 bg-white/[0.01]">
-                  No auto-reply rules set up. Click below to add your first rule.
+      {rules.length === 0 ? (
+        <EmptyPanel icon={MessageSquareIcon} title="No rules yet" description="Create a keyword rule and the bot will answer for you." action={<Button size="sm" className="rounded-full" onClick={() => promptNewRule(DEFAULT_CATEGORY)}><PlusIcon className="h-3.5 w-3.5" /> New rule</Button>} />
+      ) : (
+        <Board
+          columns={boardColumns}
+          view={view}
+          onOpen={(id) => setActiveIdx(Number(id))}
+          onAddColumn={() => setPromptState({ open: true, title: "Create Category", label: "Category Name", actionType: "new_cat" })}
+        />
+      )}
+
+      <Drawer
+        open={!!activeRule}
+        onClose={() => setActiveIdx(-1)}
+        title={activeRule?.name || "Rule configuration"}
+        badge={activeRule && (<>
+          <Chip>{activeRule.category || DEFAULT_CATEGORY}</Chip>
+          {activeRule.keywords?.length ? <Chip tone="success" dot>Active</Chip> : <Chip tone="warning" dot>Needs keywords</Chip>}
+        </>)}
+        subtitle="Triggers, channel filters, delete delay and reply template."
+        actions={activeRule && (
+                  <div className="flex items-center gap-2">
+                    <span className="mr-1 text-xs text-muted-foreground">{isSaving ? "Saving..." : lastSaved ? "Auto-saved" : "Ready"}</span>
+                    <Button
+                      size="sm"
+                      className="rounded-full"
+                      disabled={isSaving}
+                      onClick={async () => {
+                        try {
+                          await triggerSaveNow();
+                          toast("Saved rules successfully!", "success");
+                        } catch (err: any) {
+                          toast(`Save failed: ${err.message || err}`, "error");
+                        }
+                      }}
+                    >
+                      {isSaving ? <RotateCwIcon className="h-3.5 w-3.5 animate-spin" /> : <SaveIcon className="h-3.5 w-3.5" />}
+                      {isSaving ? "Saving..." : "Save"}
+                    </Button>
+                  </div>
+        )}
+      >
+        {activeRule && (
+          <div className="space-y-6">
+            <Panel>
+                <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-foreground">Rule name</label>
+                    <Input value={activeRule.name || ""} onChange={(e) => updateRule("name", e.target.value)} placeholder="e.g. Welcome message" />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-foreground">Keywords <span className="font-normal text-muted-foreground">(comma separated)</span></label>
+                    <Input
+                      value={activeRule.keywords?.join(", ")}
+                      onChange={(e) => updateRule("keywords", e.target.value.split(",").map((k) => k.trim()).filter(Boolean))}
+                      placeholder="help, support, ticket"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-foreground">Target channels</label>
+                    <ChannelMultiSelect
+                      guildId={guildId}
+                      value={activeRule.targets || []}
+                      onChange={(ids) => updateRule("targets", ids)}
+                      placeholder="Any channel (leave blank)"
+                      includeCategories
+                      types={[0, 4, 5]}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-foreground">Auto-delete delay <span className="font-normal text-muted-foreground">(seconds)</span></label>
+                    <Input type="number" value={activeRule.delete_after || ""} onChange={(e) => updateRule("delete_after", parseInt(e.target.value) || null)} placeholder="Leave blank to keep" />
+                  </div>
                 </div>
-              )}
+            </Panel>
 
-              {Object.entries(categories).map(([categoryName, ruleIndices]) => {
-                const isCollapsed = collapsedCats[categoryName];
-                return (
-                  <div
-                    key={categoryName}
-                    className="rounded-xl border border-white/10 bg-white/[0.02] overflow-hidden transition-all duration-200 hover:border-white/20"
-                  >
-                    <div className="flex items-center justify-between px-3 py-2.5 bg-white/[0.02]">
-                      <button
-                        onClick={() =>
-                          setCollapsedCats((prev) => ({ ...prev, [categoryName]: !prev[categoryName] }))
-                        }
-                        className="flex flex-1 items-center gap-2 text-left text-xs font-semibold text-slate-200 transition hover:text-white"
-                      >
-                        {isCollapsed ? (
-                          <ChevronRightIcon className="h-3.5 w-3.5 text-slate-400" />
-                        ) : (
-                          <ChevronDownIcon className="h-3.5 w-3.5 text-slate-400" />
-                        )}
-                        <FolderIcon className="h-3.5 w-3.5 text-blue-400 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
-                        <span className="truncate">{categoryName}</span>
-                        <span className="rounded-full bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 text-[10px] font-semibold text-blue-300">
-                          {ruleIndices.length}
-                        </span>
-                      </button>
-
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0 text-slate-400 hover:text-white hover:bg-white/10 rounded-md transition"
-                        title="Add rule to category"
-                        onClick={() =>
-                          setPromptState({
-                            open: true,
-                            title: `Add Rule to ${categoryName}`,
-                            label: "Rule Name",
-                            targetCat: categoryName,
-                            actionType: "new_rule",
-                          })
-                        }
-                      >
-                        <PlusIcon className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-
-                    {!isCollapsed && (
-                      <div className="space-y-1 p-1.5 pt-1">
-                        {ruleIndices.map((idx) => {
-                          const rule = rules[idx];
-                          const isActive = activeIdx === idx;
-                          const displayName =
-                            rule.name ||
-                            (rule.keywords && rule.keywords.length > 0
-                              ? rule.keywords.join(", ")
-                              : `Rule #${idx + 1}`);
-
-                          return (
-                            <div
-                              key={idx}
-                              className={`group flex items-center justify-between rounded-lg px-3 py-2 text-xs transition-all duration-200 cursor-pointer ${
-                                isActive
-                                  ? "bg-gradient-to-r from-blue-600/25 to-indigo-600/15 font-semibold text-blue-300 border border-blue-500/40 shadow-[0_0_20px_rgba(59,130,246,0.2)] transform translate-x-0.5"
-                                  : "text-slate-300 hover:bg-white/[0.04] hover:text-white hover:translate-x-0.5"
-                              }`}
-                              onClick={() => setActiveIdx(idx)}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                {rule.keywords?.length ? (
-                                  <span className="relative flex h-2 w-2 shrink-0">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                                  </span>
-                                ) : (
-                                  <span className="h-2 w-2 rounded-full bg-amber-500/70 shrink-0" />
-                                )}
-                                <span className="truncate">{displayName}</span>
-                              </div>
-
-                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button
-                                  className="p-1 text-slate-400 hover:text-white transition"
-                                  title="Rename"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setPromptState({
-                                      open: true,
-                                      title: "Rename Rule",
-                                      label: "New Name",
-                                      defaultValue: displayName,
-                                      targetIdx: idx,
-                                      actionType: "rename_rule",
-                                    });
-                                  }}
-                                >
-                                  <EditIcon className="h-3 w-3" />
-                                </button>
-                                <button
-                                  className="p-1 text-slate-400 hover:text-rose-400 transition"
-                                  title="Delete"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setPromptState({
-                                      open: true,
-                                      title: "Delete Rule",
-                                      label: `Type "${displayName}" to confirm deletion:`,
-                                      defaultValue: displayName,
-                                      targetIdx: idx,
-                                      actionType: "delete_rule",
-                                    });
-                                  }}
-                                >
-                                  <Trash2Icon className="h-3 w-3" />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
+              <Panel title="Reply" description="What the bot sends when a keyword matches.">
+                <AdvancedEmbedEditor
+                  config={{
+                    content: activeRule.reply_message,
+                    title: activeRule.embed_title,
+                    description: activeRule.embed_description,
+                    color: activeRule.embed_color,
+                    thumbnail_url: activeRule.embed_thumbnail,
+                    footer: activeRule.embed_footer,
+                    buttons: activeRule.buttons,
+                  }}
+                  onChange={(k, val) => {
+                    if (k === "content") updateRule("reply_message", val);
+                    else if (k === "thumbnail_url") updateRule("embed_thumbnail", val);
+                    else updateRule(`embed_${k}`, val);
+                  }}
+                  bottomChildren={
+                    <Tile className="mt-4 space-y-3">
+                      <div>
+                        <h4 className="text-sm font-medium text-white">URL buttons <span className="font-normal text-muted-foreground">(max 5)</span></h4>
+                        <p className="text-xs text-muted-foreground">Clickable links shown below the reply.</p>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              <Button
-                variant="outline"
-                className="w-full justify-center border-dashed border-white/20 py-2.5 text-xs font-semibold text-slate-300 hover:border-blue-500 hover:text-blue-400 transition-all duration-200 rounded-xl"
-                onClick={() =>
-                  setPromptState({
-                    open: true,
-                    title: "Create Auto Reply Rule",
-                    label: "Rule Name",
-                    targetCat: DEFAULT_CATEGORY,
-                    actionType: "new_rule",
-                  })
-                }
-              >
-                <PlusIcon className="mr-1.5 h-3.5 w-3.5" /> Add New Rule
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Workspace: Auto Reply Rule Editor */}
-        <div className="lg:col-span-8 xl:col-span-9 space-y-6">
-          {!activeRule ? (
-            <div className="flex h-72 flex-col items-center justify-center rounded-2xl border border-white/10 bg-slate-950/60 text-center backdrop-blur-xl shadow-2xl">
-              <MessageSquareIcon className="mb-3 h-12 w-12 text-slate-600 animate-pulse" />
-              <h3 className="text-base font-semibold text-slate-300">No Rule Selected</h3>
-              <p className="mt-1 text-xs text-slate-500">Select an existing auto-reply rule from the sidebar or create a new one.</p>
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl shadow-2xl space-y-6 relative overflow-hidden">
-              <div className="absolute -top-24 -right-24 h-48 w-48 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
-
-              {/* Header Status & Control Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4 relative z-10">
-                <div>
-                  <div className="flex items-center gap-3">
-                    <h2 className="text-xl font-extrabold text-white tracking-tight">
-                      {activeRule.name || "Rule Configuration"}
-                    </h2>
-                    <span className="rounded-md bg-white/10 border border-white/10 px-2.5 py-0.5 text-xs font-semibold text-slate-300">
-                      {activeRule.category || DEFAULT_CATEGORY}
-                    </span>
-                    {activeRule.keywords?.length ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.2)]">
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                        </span>
-                        Active Rule
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-400">
-                        <span className="h-2 w-2 rounded-full bg-amber-500" />
-                        Needs Keywords
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Set triggering keywords, target channel filters, delete delay timer, and message template.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border border-white/10 bg-black/40">
-                    {isSaving ? (
-                      <>
-                        <RotateCwIcon className="h-3.5 w-3.5 text-blue-400 animate-spin" />
-                        <span className="text-blue-300 font-medium">Saving...</span>
-                      </>
-                    ) : lastSaved ? (
-                      <>
-                        <CheckCircle2Icon className="h-3.5 w-3.5 text-emerald-400" />
-                        <span className="text-emerald-300 font-medium">Auto-saved</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2Icon className="h-3.5 w-3.5 text-slate-400" />
-                        <span className="text-slate-400">Ready</span>
-                      </>
-                    )}
-                  </div>
-
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="bg-emerald-600 text-white hover:bg-emerald-500 font-semibold rounded-lg transition cursor-pointer"
-                    disabled={isSaving}
-                    onClick={async () => {
-                      try {
-                        await triggerSaveNow();
-                        toast("Saved rules successfully!", "success");
-                      } catch (err: any) {
-                        toast(`Save failed: ${err.message || err}`, "error");
-                      }
-                    }}
-                  >
-                    {isSaving ? (
-                      <>
-                        <RotateCwIcon className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Saving...
-                      </>
-                    ) : (
-                      <>
-                        <SaveIcon className="mr-1.5 h-3.5 w-3.5" /> Save Rules
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              {/* Rule Name & Settings */}
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-300">Rule Display Name</label>
-                <Input
-                  value={activeRule.name || ""}
-                  onChange={(e) => updateRule("name", e.target.value)}
-                  placeholder="e.g. Welcome Message"
-                  className="bg-black/40 text-xs text-white border-white/10 focus:border-blue-500"
-                />
-              </div>
-
-              {/* Embed Editor Integration */}
-              <AdvancedEmbedEditor
-                config={{
-                  content: activeRule.reply_message,
-                  title: activeRule.embed_title,
-                  description: activeRule.embed_description,
-                  color: activeRule.embed_color,
-                  thumbnail_url: activeRule.embed_thumbnail,
-                  footer: activeRule.embed_footer,
-                  buttons: activeRule.buttons,
-                }}
-                onChange={(k, val) => {
-                  if (k === "content") updateRule("reply_message", val);
-                  else if (k === "thumbnail_url") updateRule("embed_thumbnail", val);
-                  else updateRule(`embed_${k}`, val);
-                }}
-                bottomChildren={
-                  <div className="border-t border-white/10 pt-4 mt-4">
-                    <h4 className="mb-1 text-xs font-bold text-white uppercase tracking-wider">URL Buttons (Max 5)</h4>
-                    <p className="text-xs text-slate-400 mb-3">Add clickable links that appear below the auto-reply message.</p>
-                    <div className="flex flex-col gap-3">
                       {(activeRule.buttons || []).map((btn: any, btnIdx: number) => (
-                        <div key={btnIdx} className="flex gap-2 items-center">
-                          <Input
-                            placeholder="Button Label"
-                            value={btn.label || ""}
-                            onChange={(e) => updateButton(btnIdx, "label", e.target.value)}
-                            className="bg-black/40 text-xs border-white/10"
-                          />
-                          <Input
-                            placeholder="URL (https://...)"
-                            value={btn.url || ""}
-                            onChange={(e) => updateButton(btnIdx, "url", e.target.value)}
-                            className="bg-black/40 text-xs border-white/10"
-                          />
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-8 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                            onClick={() => removeButton(btnIdx)}
-                          >
-                            <Trash2Icon className="h-3.5 w-3.5" />
+                        <div key={btnIdx} className="flex items-center gap-2">
+                          <Input placeholder="Button label" value={btn.label || ""} onChange={(e) => updateButton(btnIdx, "label", e.target.value)} />
+                          <Input placeholder="https://..." value={btn.url || ""} onChange={(e) => updateButton(btnIdx, "url", e.target.value)} />
+                          <Button size="icon" variant="ghost" className="text-rose-400 hover:text-rose-300" onClick={() => removeButton(btnIdx)}>
+                            <Trash2Icon className="h-4 w-4" />
                           </Button>
                         </div>
                       ))}
@@ -541,7 +365,7 @@ export default function AutoReplyPage({ params }: { params: Promise<{ guildId: s
                         <Button
                           variant="outline"
                           size="sm"
-                          className="w-fit border-dashed border-white/20 text-xs text-slate-300 hover:border-blue-500 hover:text-blue-400 rounded-lg"
+                          className="w-fit rounded-full"
                           onClick={() => {
                             const newRules = [...rules];
                             newRules[activeIdx] = { ...newRules[activeIdx] };
@@ -550,75 +374,29 @@ export default function AutoReplyPage({ params }: { params: Promise<{ guildId: s
                             setRules(newRules);
                           }}
                         >
-                          <PlusIcon className="mr-1.5 h-3.5 w-3.5" /> Add Link Button
+                          <PlusIcon className="h-3.5 w-3.5" /> Add link button
                         </Button>
                       )}
-                    </div>
-                  </div>
-                }
-              >
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-white/10 pb-5 mb-2">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-300">Keywords (Comma Separated)</label>
-                    <Input
-                      value={activeRule.keywords?.join(", ")}
-                      onChange={(e) =>
-                        updateRule(
-                          "keywords",
-                          e.target.value.split(",").map((k) => k.trim()).filter(Boolean)
-                        )
-                      }
-                      placeholder="e.g. help, support, ticket"
-                      className="bg-black/40 text-xs border-white/10 focus:border-blue-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-300">Target Channels</label>
-                    <ChannelMultiSelect
-                      guildId={guildId}
-                      value={activeRule.targets || []}
-                      onChange={(ids) => updateRule("targets", ids)}
-                      placeholder="Any Channel (leave blank)"
-                      includeCategories
-                      types={[0, 4, 5]}
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-300">Auto-Delete Delay (Seconds)</label>
-                    <Input
-                      type="number"
-                      value={activeRule.delete_after || ""}
-                      onChange={(e) => updateRule("delete_after", parseInt(e.target.value) || null)}
-                      placeholder="Leave blank to keep"
-                      className="bg-black/40 text-xs border-white/10 focus:border-blue-500"
-                    />
-                  </div>
-                </div>
-              </AdvancedEmbedEditor>
+                    </Tile>
+                  }
+                />
+              </Panel>
 
-              <div className="flex justify-end pt-3 border-t border-white/5">
+              <div className="flex justify-end">
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 text-xs font-semibold rounded-lg"
+                  className="text-rose-400 hover:bg-rose-500/10 hover:text-rose-300"
                   onClick={() =>
-                    setPromptState({
-                      open: true,
-                      title: "Delete Auto Reply Rule",
-                      label: `Type "${activeRule.name || "this rule"}" to confirm deletion:`,
-                      defaultValue: activeRule.name || "",
-                      targetIdx: activeIdx,
-                      actionType: "delete_rule",
-                    })
+                    setPromptState({ open: true, title: "Delete Auto Reply Rule", label: `Type "${activeRule.name || "this rule"}" to confirm deletion:`, defaultValue: activeRule.name || "", targetIdx: activeIdx, actionType: "delete_rule" })
                   }
                 >
-                  <Trash2Icon className="mr-1.5 h-3.5 w-3.5" /> Delete Rule
+                  <Trash2Icon className="h-3.5 w-3.5" /> Delete rule
                 </Button>
               </div>
-            </div>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
+      </Drawer>
 
       <PromptModal
         open={promptState.open}

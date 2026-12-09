@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleSelect } from "@/components/ui/discord-selects";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { PageTitle, StatCard, UnderlineTabs, SettingCard, OptionTiles, SaveBar } from "@/components/ui/kit";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
 import {
   Clock3Icon,
@@ -18,6 +18,11 @@ import {
   TrophyIcon,
   Trash2Icon,
   UsersIcon,
+  XIcon,
+  ClockIcon,
+  HashIcon,
+  KeyIcon,
+  EyeIcon,
 } from "lucide-react";
 
 type GiveawayKeyTier = "none" | "weekly" | "monthly" | "lifetime";
@@ -435,454 +440,253 @@ export default function GiveawaysPage({ params }: { params: Promise<{ guildId: s
     }
   };
 
+  const [tab, setTab] = useState<"compose" | "live" | "ended">("compose");
+  const durLabel = (m: number) => (m >= 1440 && m % 1440 === 0 ? `${m / 1440}d` : m >= 60 ? `${(m / 60).toFixed(1).replace(/\.0$/, "")}h` : `${m}m`);
+  const presets = [{ l: "1h", m: 60 }, { l: "6h", m: 360 }, { l: "24h", m: 1440 }, { l: "3d", m: 4320 }, { l: "7d", m: 10080 }];
+  const linkBtn = "inline-flex h-9 items-center rounded-full bg-white/[0.07] px-4 text-xs font-medium text-white transition hover:bg-white/[0.12]";
+
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-28">
+      <PageTitle
         icon={GiftIcon}
         title="Giveaways"
-        subtitle="Launch reaction-based giveaways, auto-pick winners when time is up, and manually end or reroll winners anytime."
-        stats={[
-          { label: "Drafts", value: Object.keys(drafts).length },
-          { label: "Active", value: activeCount },
-          { label: "Ended", value: endedCount },
-          { label: "Ready", value: readyToLaunch ? "Yes" : "No" },
-        ]}
+        description="Reaction-based giveaways with automatic winners. End or reroll any time."
         actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button variant="outline" onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Drafts"}
-            </Button>
-            <Button variant="discord" onClick={launchGiveaway} disabled={launching || !readyToLaunch}>
-              {launching ? "Launching..." : "Start Giveaway"}
-            </Button>
-          </div>
+          <Button className="rounded-full" onClick={launchGiveaway} disabled={launching || !readyToLaunch}>
+            <PlayIcon className="mr-1.5 h-4 w-4" /> {launching ? "Launching..." : "Start giveaway"}
+          </Button>
         }
       />
 
-      <div className="flex gap-6 min-h-[620px]">
-        <div className="w-64 shrink-0 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-3">
-          <div className="mb-3 flex items-center justify-between px-1">
-            <span className="text-xs font-bold uppercase tracking-[0.18em] text-discord-text-muted">Drafts</span>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={addDraft}>
-              <PlusIcon className="h-4 w-4" />
-            </Button>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Drafts" value={Object.keys(drafts).length} icon={GiftIcon} />
+        <StatCard label="Active" value={activeCount} icon={UsersIcon} />
+        <StatCard label="Ended" value={endedCount} icon={TrophyIcon} />
+        <StatCard label="Draft ready" value={readyToLaunch ? "Yes" : "No"} icon={PlayIcon} />
+      </div>
+
+      <UnderlineTabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: "compose", label: "Composer", icon: GiftIcon },
+          { value: "live", label: `Live (${activeGiveaways.length})`, icon: UsersIcon },
+          { value: "ended", label: `Ended (${endedGiveaways.length})`, icon: TrophyIcon },
+        ]}
+      />
+
+      {tab === "compose" && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            {Object.keys(drafts).map((key) => {
+              const on = activeDraftKey === key;
+              return (
+                <span key={key} className={`inline-flex items-center rounded-full pl-4 pr-1.5 text-sm transition ${on ? "bg-white text-neutral-900" : "bg-white/[0.07] text-slate-300 hover:bg-white/[0.12]"}`}>
+                  <button type="button" onClick={() => setActiveDraftKey(key)} className="max-w-[180px] truncate py-1.5 pr-2">{drafts[key].name || key}</button>
+                  <button type="button" onClick={() => removeDraft(key)} aria-label="Delete draft" className={`flex h-6 w-6 items-center justify-center rounded-full opacity-60 hover:opacity-100 ${on ? "hover:bg-black/10" : "hover:bg-white/10"}`}>
+                    <XIcon className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              );
+            })}
+            <button type="button" onClick={addDraft} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-white/20 px-3 text-sm text-muted-foreground hover:text-white">
+              <PlusIcon className="h-3.5 w-3.5" /> New draft
+            </button>
           </div>
 
-          <div className="space-y-1.5">
-            {Object.keys(drafts).map((key) => (
-              <div key={key} className="group flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveDraftKey(key)}
-                  className={`flex-1 truncate rounded-lg px-3 py-2 text-left text-sm transition ${
-                    activeDraftKey === key
-                      ? "bg-white/14 text-white"
-                      : "text-discord-text-muted hover:bg-[#383A40] hover:text-white"
-                  }`}
-                >
-                  {drafts[key].name || key}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeDraft(key)}
-                  className="rounded-md p-1 text-red-400 opacity-0 transition hover:bg-red-500/10 group-hover:opacity-100"
-                >
-                  <Trash2Icon className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex-1 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6">
           {!activeDraft ? (
-            <div className="flex h-full items-center justify-center text-sm text-discord-text-muted">Select a giveaway draft.</div>
+            <div className="py-16 text-center text-sm text-muted-foreground">Select a draft.</div>
           ) : (
-            <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-              <div className="space-y-5">
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Draft Name</label>
-                  <Input
-                    value={activeDraft.name}
-                    onChange={(e) => updateDraft({ name: e.target.value })}
-                    placeholder="Weekend Nitro Drop"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Reward Title</label>
-                  <Input
-                    value={activeDraft.reward_title}
-                    onChange={(e) => updateDraft({ reward_title: e.target.value })}
-                    placeholder="1x Nitro Basic"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Reward Description</label>
-                  <Textarea
-                    value={activeDraft.reward_description}
-                    onChange={(e) => updateDraft({ reward_description: e.target.value })}
-                    placeholder="React with 🎉 to enter. Winners will be picked automatically at the end time."
-                    className="min-h-[96px]"
-                  />
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-3">
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Giveaway Channel</label>
-                    <ChannelSelect
-                      guildId={guildId}
-                      value={activeDraft.channel_id || ""}
-                      onChange={(id) => updateDraft({ channel_id: id })}
-                      placeholder="Select channel..."
-                    />
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+              <div className="space-y-6 xl:col-span-7">
+                <SettingCard icon={GiftIcon} title="Prize" description="What members are winning.">
+                  <div className="space-y-4">
+                    <Input value={activeDraft.name} onChange={(e) => updateDraft({ name: e.target.value })} placeholder="Draft name, e.g. Weekend Nitro Drop" />
+                    <Input value={activeDraft.reward_title} onChange={(e) => updateDraft({ reward_title: e.target.value })} placeholder="Reward title, e.g. 1x Nitro Basic" />
+                    <Textarea value={activeDraft.reward_description} onChange={(e) => updateDraft({ reward_description: e.target.value })} placeholder="React with 🎉 to enter. Winners will be picked automatically at the end time." className="min-h-[96px]" />
                   </div>
+                </SettingCard>
 
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Ping Role (Optional)</label>
-                    <RoleSelect
-                      guildId={guildId}
-                      value={activeDraft.ping_role_id || ""}
-                      onChange={(id) => updateDraft({ ping_role_id: id })}
-                      placeholder="No ping role"
-                    />
+                <SettingCard icon={ClockIcon} title="Timing & winners" description="How long it runs and how many people win.">
+                  <div className="space-y-5">
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-white">Duration</label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {presets.map((p) => (
+                          <button key={p.l} type="button" onClick={() => updateDraft({ duration_minutes: p.m })} className={`rounded-full px-4 py-1.5 text-sm transition ${activeDraft.duration_minutes === p.m ? "bg-white text-neutral-900" : "bg-white/[0.07] text-slate-300 hover:bg-white/[0.12]"}`}>{p.l}</button>
+                        ))}
+                        <div className="flex items-center gap-2 pl-2">
+                          <Input
+                            type="number" min={0.1} max={168} step="any" className="h-9 w-24"
+                            value={Number((activeDraft.duration_minutes / 60).toFixed(2))}
+                            onChange={(e) => { const hours = parseFloat(e.target.value) || 1; updateDraft({ duration_minutes: Math.max(1, Math.min(10080, Math.round(hours * 60))) }); }}
+                          />
+                          <span className="text-sm text-muted-foreground">hours</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-white">Winners</label>
+                        <Input type="number" min={1} max={25} value={activeDraft.winner_count} onChange={(e) => updateDraft({ winner_count: Math.max(1, Math.min(25, Number(e.target.value) || 1)) })} />
+                      </div>
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-white">Join emoji</label>
+                        <Input value={activeDraft.emoji || "🎉"} onChange={(e) => updateDraft({ emoji: e.target.value || "🎉" })} placeholder="🎉" />
+                      </div>
+                    </div>
                   </div>
-
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Key Log Channel (Optional)</label>
-                    <ChannelSelect
-                      guildId={guildId}
-                      value={activeDraft.key_log_channel_id || ""}
-                      onChange={(id) => updateDraft({ key_log_channel_id: id })}
-                      placeholder="No key log channel"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-4">
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Winners</label>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={25}
-                      value={activeDraft.winner_count}
-                      onChange={(e) => {
-                        const next = Math.max(1, Math.min(25, Number(e.target.value) || 1));
-                        updateDraft({ winner_count: next });
-                      }}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Duration (Hours)</label>
-                    <Input
-                      type="number"
-                      min={0.1}
-                      max={168}
-                      step="any"
-                      value={Number((activeDraft.duration_minutes / 60).toFixed(2))}
-                      onChange={(e) => {
-                        const hours = parseFloat(e.target.value) || 1;
-                        const nextMinutes = Math.max(1, Math.min(10080, Math.round(hours * 60)));
-                        updateDraft({ duration_minutes: nextMinutes });
-                      }}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Join Emoji</label>
-                    <Input
-                      value={activeDraft.emoji || "🎉"}
-                      onChange={(e) => updateDraft({ emoji: e.target.value || "🎉" })}
-                      placeholder="🎉"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-discord-text-muted">
-                      Key Tier
-                    </label>
-                    <select
-                      value={normalizeKeyTier(activeDraft.key_tier)}
-                      onChange={(e) => updateDraft({ key_tier: normalizeKeyTier(e.target.value) })}
-                      className="h-10 w-full rounded-md border border-[#1E1F22] bg-[#1f2023] px-3 text-sm outline-none transition focus:border-white/30 text-discord-text"
-                    >
-                      <option value="none">No key reward</option>
-                      <option value="weekly">Weekly key</option>
-                      <option value="monthly">Monthly key</option>
-                      <option value="lifetime">Lifetime key</option>
-                    </select>
-                  </div>
-                </div>
+                </SettingCard>
               </div>
 
-              <div className="rounded-xl border border-[#1E1F22] bg-[#2f3136] p-4 shadow-inner">
-                <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-discord-text-muted">Preview</p>
-                <div className="rounded-xl border border-white/10 bg-[#36393f] p-4">
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-[#b5bac1]">🎉 GIVEAWAY</p>
-                  <p className="mt-2 text-sm font-semibold leading-relaxed text-[#f2f3f5]">
-                    {activeDraft.reward_title?.trim() || "Reward title appears here"}
-                  </p>
-
-                  <p className="mt-2 text-sm text-[#dbdee1]">
-                    {activeDraft.reward_description?.trim() || "Reward description appears here."}
-                  </p>
-
-                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-[#b5bac1]">
-                    <div className="rounded-md bg-[#4a4d57] px-2.5 py-2">
-                      <p className="text-[10px] uppercase tracking-wide text-[#c8ccd2]">Winners</p>
-                      <p className="mt-1 font-semibold text-[#f2f3f5]">{activeDraft.winner_count}</p>
+              <div className="space-y-6 xl:sticky xl:top-20 xl:col-span-5">
+                <SettingCard icon={HashIcon} title="Delivery" description="Where it posts and who gets pinged.">
+                  <div className="space-y-4">
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-white">Channel</label>
+                      <ChannelSelect guildId={guildId} value={activeDraft.channel_id || ""} onChange={(id) => updateDraft({ channel_id: id })} placeholder="Select channel..." />
                     </div>
-                    <div className="rounded-md bg-[#4a4d57] px-2.5 py-2">
-                      <p className="text-[10px] uppercase tracking-wide text-[#c8ccd2]">Duration</p>
-                      <p className="mt-1 font-semibold text-[#f2f3f5]">
-                        {activeDraft.duration_minutes >= 60 && activeDraft.duration_minutes % 60 === 0
-                          ? `${activeDraft.duration_minutes / 60}h`
-                          : activeDraft.duration_minutes >= 60
-                          ? `${(activeDraft.duration_minutes / 60).toFixed(1).replace(/\.0$/, "")}h`
-                          : `${activeDraft.duration_minutes}m`}
-                      </p>
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-white">Ping role <span className="font-normal text-muted-foreground">(optional)</span></label>
+                      <RoleSelect guildId={guildId} value={activeDraft.ping_role_id || ""} onChange={(id) => updateDraft({ ping_role_id: id })} placeholder="No ping role" />
                     </div>
                   </div>
+                </SettingCard>
 
-                  <div className="mt-4 flex items-center justify-between text-xs text-[#b5bac1]">
-                    <span className="flex items-center gap-1.5"><UsersIcon className="h-3.5 w-3.5" /> Join with {activeDraft.emoji || "🎉"}</span>
-                    <span className="flex items-center gap-1.5"><Clock3Icon className="h-3.5 w-3.5" /> Auto end</span>
+                <SettingCard icon={KeyIcon} title="Key reward" description="Auto-deliver a license key to winners.">
+                  <div className="space-y-4">
+                    <OptionTiles<GiveawayKeyTier>
+                      columns={2}
+                      value={normalizeKeyTier(activeDraft.key_tier)}
+                      onChange={(v) => updateDraft({ key_tier: v })}
+                      options={[
+                        { value: "none", label: "None" },
+                        { value: "weekly", label: "Weekly" },
+                        { value: "monthly", label: "Monthly" },
+                        { value: "lifetime", label: "Lifetime" },
+                      ]}
+                    />
+                    {normalizeKeyTier(activeDraft.key_tier) !== "none" && (
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-white">Key log channel <span className="font-normal text-muted-foreground">(optional)</span></label>
+                        <ChannelSelect guildId={guildId} value={activeDraft.key_log_channel_id || ""} onChange={(id) => updateDraft({ key_log_channel_id: id })} placeholder="No key log channel" />
+                      </div>
+                    )}
                   </div>
-                </div>
+                </SettingCard>
+
+                <SettingCard icon={EyeIcon} title="Preview" description="As it appears in Discord.">
+                  <div className="rounded-xl bg-[#313338] p-4">
+                    <p className="text-[11px] text-[#b5bac1]">{activeDraft.emoji || "🎉"} GIVEAWAY</p>
+                    <p className="mt-2 text-sm font-semibold leading-relaxed text-[#f2f3f5]">{activeDraft.reward_title?.trim() || "Reward title appears here"}</p>
+                    <p className="mt-2 text-sm text-[#dbdee1]">{activeDraft.reward_description?.trim() || "Reward description appears here."}</p>
+                    <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+                      <div className="rounded-lg bg-[#404249] px-3 py-2"><p className="text-[10px] text-[#c8ccd2]">Winners</p><p className="mt-0.5 font-semibold text-[#f2f3f5]">{activeDraft.winner_count}</p></div>
+                      <div className="rounded-lg bg-[#404249] px-3 py-2"><p className="text-[10px] text-[#c8ccd2]">Duration</p><p className="mt-0.5 font-semibold text-[#f2f3f5]">{durLabel(activeDraft.duration_minutes)}</p></div>
+                    </div>
+                    <p className="mt-4 flex items-center gap-1.5 text-xs text-[#b5bac1]"><UsersIcon className="h-3.5 w-3.5" /> Join with {activeDraft.emoji || "🎉"}</p>
+                  </div>
+                </SettingCard>
               </div>
             </div>
           )}
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-white">Live Giveaway Indicator</h2>
-            <p className="text-sm text-discord-text-muted">
-              Only active giveaways are shown here. Ended giveaways are removed from this indicator automatically.
-            </p>
-          </div>
-
-          <Button
-            variant="outline"
-            onClick={() => loadGiveaways(false)}
-            className="inline-flex items-center gap-2"
-          >
-            <RefreshCcwIcon className="h-4 w-4" /> Refresh
-          </Button>
-        </div>
-
-        {activeGiveaways.length === 0 ? (
-          <div className="rounded-lg border border-white/10 bg-[#202225]/70 px-4 py-8 text-center text-sm text-discord-text-muted">
-            No active giveaways right now. Start one from the editor above.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {activeGiveaways.map((item) => {
-              const label = statusLabel(item);
-              const entries = Math.max(0, Number(item.entry_count || 0));
-              const messageId = item.message_id || "";
-              const itemKeyTier = normalizeKeyTier(item.key_tier);
-
-              return (
-                <div key={messageId || `${item.reward_title}-${item.end_at}`} className="rounded-lg border border-white/10 bg-[#202225]/80 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-semibold text-white">{item.reward_title || "Untitled Giveaway"}</p>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] ${
-                            label === "Active"
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : label === "Pending End"
-                                ? "bg-amber-500/20 text-amber-300"
-                                : "bg-slate-500/25 text-slate-300"
-                          }`}
-                        >
-                          {label}
-                        </span>
-                      </div>
-
-                      {item.reward_description && (
-                        <p className="mt-1 line-clamp-2 text-sm text-discord-text-muted">{item.reward_description}</p>
-                      )}
-
-                      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#b5bac1]">
-                        <span className="flex items-center gap-1"><TrophyIcon className="h-3.5 w-3.5" /> Winners: {item.winner_count}</span>
-                        <span className="flex items-center gap-1"><UsersIcon className="h-3.5 w-3.5" /> Entries: {entries}</span>
-                        <span className="flex items-center gap-1"><Clock3Icon className="h-3.5 w-3.5" /> Ends: {formatRemaining(item.end_at)}</span>
-                        {itemKeyTier !== "none" && <span>Key: {keyTierLabel(itemKeyTier)}</span>}
-                        {messageId && <span>ID: {messageId}</span>}
-                      </div>
-
-                      <div className="mt-1 text-xs text-discord-text-muted">
-                        End time: {formatAbsoluteTime(item.end_at)}
-                        {item.ended_at ? ` • Ended: ${formatAbsoluteTime(item.ended_at)}` : ""}
-                      </div>
-
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {item.jump_url && (
-                        <a
-                          href={item.jump_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-9 items-center rounded-lg border border-white/10 bg-[#1b1d22] px-3 text-xs font-semibold uppercase tracking-[0.12em] text-discord-text transition hover:border-white/30 hover:text-white"
-                        >
-                          Open
-                        </a>
-                      )}
-
-                      <Button
-                        variant="outline"
-                        disabled={busyAction === `end:${messageId}`}
-                        onClick={() => endGiveawayNow(messageId)}
-                        className="inline-flex items-center gap-1.5"
-                      >
-                        <PlayIcon className="h-3.5 w-3.5" />
-                        {busyAction === `end:${messageId}` ? "Ending..." : "End Now"}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {endedGiveaways.length > 0 && (
-        <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-5">
-          <div className="mb-4">
-            <h2 className="text-lg font-bold text-white">Ended Giveaways</h2>
-            <p className="text-sm text-discord-text-muted">
-              Ended giveaways are listed here so you can reroll winners or delete completed entries.
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            {endedGiveaways.map((item) => {
-              const entries = Math.max(0, Number(item.entry_count || 0));
-              const winners = Array.isArray(item.winners) ? item.winners : [];
-              const rerollWinners = Array.isArray(item.last_reroll_winners) ? item.last_reroll_winners : [];
-              const messageId = item.message_id || "";
-              const itemKeyTier = normalizeKeyTier(item.key_tier);
-              const keyDelivery = item.key_delivery && typeof item.key_delivery === "object" ? item.key_delivery : null;
-              const deliveredCount = Math.max(0, Number(keyDelivery?.delivered_count || 0));
-              const failedCount = Math.max(0, Number(keyDelivery?.failed_count || 0));
-              const maxRerollWinners = Math.max(1, Math.min(25, Number(item.winner_count || 1)));
-              const selectedRerollCount = Math.max(
-                1,
-                Math.min(maxRerollWinners, Number(rerollCounts[messageId] || maxRerollWinners)),
-              );
-
-              return (
-                <div key={`ended-${messageId || `${item.reward_title}-${item.ended_at}`}`} className="rounded-lg border border-white/10 bg-[#202225]/80 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-semibold text-white">{item.reward_title || "Untitled Giveaway"}</p>
-                        <span className="rounded-full bg-slate-500/25 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300">
-                          Ended
-                        </span>
-                      </div>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#b5bac1]">
-                        <span className="flex items-center gap-1"><TrophyIcon className="h-3.5 w-3.5" /> Winners: {item.winner_count}</span>
-                        <span className="flex items-center gap-1"><UsersIcon className="h-3.5 w-3.5" /> Entries: {entries}</span>
-                        {itemKeyTier !== "none" && <span>Key: {keyTierLabel(itemKeyTier)}</span>}
-                        {messageId && <span>ID: {messageId}</span>}
-                      </div>
-
-                      <div className="mt-1 text-xs text-discord-text-muted">
-                        Ended: {formatAbsoluteTime(item.ended_at || item.end_at)}
-                      </div>
-
-                      {winners.length > 0 && (
-                        <div className="mt-2 text-xs text-emerald-300">
-                          Winner(s): {winners.map((id) => `<@${id}>`).join(", ")}
-                        </div>
-                      )}
-
-                      {rerollWinners.length > 0 && (
-                        <div className="mt-1 text-xs text-sky-300">
-                          Last reroll: {rerollWinners.map((id) => `<@${id}>`).join(", ")}
-                        </div>
-                      )}
-
-                      {itemKeyTier !== "none" && (
-                        <div className="mt-1 text-xs text-amber-300">
-                          Key delivery: {deliveredCount} sent
-                          {failedCount > 0 ? ` • ${failedCount} failed` : ""}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {item.jump_url && (
-                        <a
-                          href={item.jump_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-9 items-center rounded-lg border border-white/10 bg-[#1b1d22] px-3 text-xs font-semibold uppercase tracking-[0.12em] text-discord-text transition hover:border-white/30 hover:text-white"
-                        >
-                          Open
-                        </a>
-                      )}
-
-                      <select
-                        value={selectedRerollCount}
-                        onChange={(e) => {
-                          const next = Math.max(1, Math.min(maxRerollWinners, Number(e.target.value) || maxRerollWinners));
-                          if (!messageId) return;
-                          setRerollCounts((prev) => ({ ...prev, [messageId]: next }));
-                        }}
-                        className="h-9 rounded-lg border border-white/10 bg-[#1b1d22] px-3 text-xs font-semibold text-discord-text outline-none transition focus:border-white/30"
-                      >
-                        {Array.from({ length: maxRerollWinners }, (_, idx) => idx + 1).map((count) => (
-                          <option key={`${messageId}-reroll-count-${count}`} value={count}>
-                            Reroll {count}
-                          </option>
-                        ))}
-                      </select>
-
-                      <Button
-                        variant="outline"
-                        disabled={busyAction === `reroll:${messageId}`}
-                        onClick={() => rerollGiveawayNow(messageId, selectedRerollCount)}
-                        className="inline-flex items-center gap-1.5"
-                      >
-                        <RefreshCcwIcon className="h-3.5 w-3.5" />
-                        {busyAction === `reroll:${messageId}` ? "Rerolling..." : "Reroll"}
-                      </Button>
-
-                      <Button
-                        variant="destructive"
-                        disabled={busyAction === `delete:${messageId}`}
-                        onClick={() => deleteGiveawayNow(messageId)}
-                        className="inline-flex items-center gap-1.5"
-                      >
-                        <Trash2Icon className="h-3.5 w-3.5" />
-                        {busyAction === `delete:${messageId}` ? "Deleting..." : "Delete"}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        </>
       )}
+
+      {tab === "live" && (
+        <SettingCard
+          icon={UsersIcon}
+          title="Live giveaways"
+          description="Active giveaways, refreshed every 20 seconds."
+          aside={<Button variant="outline" size="sm" className="rounded-full" onClick={() => loadGiveaways(false)}><RefreshCcwIcon className="mr-1.5 h-3.5 w-3.5" /> Refresh</Button>}
+        >
+          {activeGiveaways.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-white/10 py-12 text-center text-sm text-muted-foreground">No active giveaways. Start one from the composer.</div>
+          ) : (
+            <ul className="space-y-3">
+              {activeGiveaways.map((item) => {
+                const label = statusLabel(item);
+                const entries = Math.max(0, Number(item.entry_count || 0));
+                const messageId = item.message_id || "";
+                const itemKeyTier = normalizeKeyTier(item.key_tier);
+                return (
+                  <li key={messageId || `${item.reward_title}-${item.end_at}`} className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white/[0.045] p-4">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-semibold text-white">{item.reward_title || "Untitled Giveaway"}</p>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${label === "Active" ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}`}>{label}</span>
+                        {itemKeyTier !== "none" && <span className="rounded-full bg-white/[0.07] px-2.5 py-0.5 text-[11px] text-slate-300">{keyTierLabel(itemKeyTier)} key</span>}
+                      </div>
+                      {item.reward_description && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.reward_description}</p>}
+                      <p className="mt-1.5 text-xs text-muted-foreground">{item.winner_count} winner{item.winner_count === 1 ? "" : "s"} · {entries} entries · ends in {formatRemaining(item.end_at)} ({formatAbsoluteTime(item.end_at)})</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {item.jump_url && <a href={item.jump_url} target="_blank" rel="noreferrer" className={linkBtn}>Open</a>}
+                      <Button variant="outline" size="sm" className="rounded-full" disabled={busyAction === `end:${messageId}`} onClick={() => endGiveawayNow(messageId)}>
+                        <PlayIcon className="mr-1.5 h-3.5 w-3.5" /> {busyAction === `end:${messageId}` ? "Ending..." : "End now"}
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </SettingCard>
+      )}
+
+      {tab === "ended" && (
+        <SettingCard icon={TrophyIcon} title="Ended giveaways" description="Reroll winners or delete completed entries.">
+          {endedGiveaways.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-white/10 py-12 text-center text-sm text-muted-foreground">Nothing has ended yet.</div>
+          ) : (
+            <ul className="space-y-3">
+              {endedGiveaways.map((item) => {
+                const entries = Math.max(0, Number(item.entry_count || 0));
+                const winners = Array.isArray(item.winners) ? item.winners : [];
+                const rerollWinners = Array.isArray(item.last_reroll_winners) ? item.last_reroll_winners : [];
+                const messageId = item.message_id || "";
+                const itemKeyTier = normalizeKeyTier(item.key_tier);
+                const keyDelivery = item.key_delivery && typeof item.key_delivery === "object" ? item.key_delivery : null;
+                const deliveredCount = Math.max(0, Number(keyDelivery?.delivered_count || 0));
+                const failedCount = Math.max(0, Number(keyDelivery?.failed_count || 0));
+                const maxRerollWinners = Math.max(1, Math.min(25, Number(item.winner_count || 1)));
+                const selectedRerollCount = Math.max(1, Math.min(maxRerollWinners, Number(rerollCounts[messageId] || maxRerollWinners)));
+                return (
+                  <li key={`ended-${messageId || `${item.reward_title}-${item.ended_at}`}`} className="rounded-xl bg-white/[0.045] p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-white">{item.reward_title || "Untitled Giveaway"}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{item.winner_count} winner{item.winner_count === 1 ? "" : "s"} · {entries} entries · ended {formatAbsoluteTime(item.ended_at || item.end_at)}{itemKeyTier !== "none" ? ` · ${keyTierLabel(itemKeyTier)} key` : ""}</p>
+                        {winners.length > 0 && <p className="mt-2 text-xs text-emerald-300">Winners: {winners.map((id) => `<@${id}>`).join(", ")}</p>}
+                        {rerollWinners.length > 0 && <p className="mt-1 text-xs text-sky-300">Last reroll: {rerollWinners.map((id) => `<@${id}>`).join(", ")}</p>}
+                        {itemKeyTier !== "none" && <p className="mt-1 text-xs text-amber-300">Keys: {deliveredCount} sent{failedCount > 0 ? ` · ${failedCount} failed` : ""}</p>}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {item.jump_url && <a href={item.jump_url} target="_blank" rel="noreferrer" className={linkBtn}>Open</a>}
+                        <select
+                          value={selectedRerollCount}
+                          onChange={(e) => { if (!messageId) return; const next = Math.max(1, Math.min(maxRerollWinners, Number(e.target.value) || maxRerollWinners)); setRerollCounts((prev) => ({ ...prev, [messageId]: next })); }}
+                          className="h-9 rounded-full px-4 text-xs"
+                        >
+                          {Array.from({ length: maxRerollWinners }, (_, idx) => idx + 1).map((count) => (<option key={`${messageId}-rc-${count}`} value={count}>Reroll {count}</option>))}
+                        </select>
+                        <Button variant="outline" size="sm" className="rounded-full" disabled={busyAction === `reroll:${messageId}`} onClick={() => rerollGiveawayNow(messageId, selectedRerollCount)}>
+                          <RefreshCcwIcon className="mr-1.5 h-3.5 w-3.5" /> {busyAction === `reroll:${messageId}` ? "Rerolling..." : "Reroll"}
+                        </Button>
+                        <button type="button" disabled={busyAction === `delete:${messageId}`} onClick={() => deleteGiveawayNow(messageId)} className="flex h-9 w-9 items-center justify-center rounded-full text-rose-400 transition hover:bg-rose-500/10 disabled:opacity-40" aria-label="Delete">
+                          <Trash2Icon className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </SettingCard>
+      )}
+
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} label="Save drafts" />
     </div>
   );
 }

@@ -2,7 +2,24 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { LoaderCircleIcon } from "lucide-react";
+
+
+/** Shared loading card: logo mark, title, description and an indeterminate bar. */
+export function LoadingCard({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="page-enter flex w-full max-w-sm flex-col items-center rounded-3xl border border-white/[0.07] bg-card px-8 py-10 text-center">
+      <div className="relative flex h-16 w-16 items-center justify-center">
+        <span className="absolute inset-0 animate-spin rounded-full border-2 border-white/10 border-t-white" />
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-base font-bold text-neutral-900">S</span>
+      </div>
+      <h2 className="mt-6 text-xl font-semibold tracking-tight text-white">{title}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p>
+      <div className="mt-6 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
+        <div className="h-full w-1/3 animate-[loading-slide_1.4s_ease-in-out_infinite] rounded-full bg-white/70" />
+      </div>
+    </div>
+  );
+}
 
 interface CenteredLoadingOverlayProps {
   title: string;
@@ -31,15 +48,10 @@ export function CenteredLoadingOverlay({
           display: "grid",
           placeItems: "center",
           padding: "1rem",
+          background: "var(--background)",
         }}
       >
-        <div className="glass-card page-enter w-full max-w-md rounded-3xl px-8 py-9 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-discord-blurple/20 text-discord-blurple">
-            <LoaderCircleIcon className="h-6 w-6 animate-spin" />
-          </div>
-          <h2 className="text-2xl font-bold text-white">{title}</h2>
-          <p className="mt-2 text-sm text-discord-text-muted">{description}</p>
-        </div>
+        <LoadingCard title={title} description={description} />
       </div>
     ),
     [description, title, zIndex]

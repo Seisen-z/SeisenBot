@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ImageUploader } from "@/components/ui/image-uploader";
 import { AdvancedEmbedEditor } from "@/components/ui/embed-editor";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { PageTitle, Panel, Tile, Chip, Segmented, Board, Drawer, ViewSwitch, EmptyPanel } from "@/components/ui/kit";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
 import {
   ChevronDownIcon,
@@ -132,6 +132,7 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
   const { toast } = useToast();
 
   const [posts, setPosts] = useState<Record<string, AutoPostConfig>>({});
+  const [view, setView] = useState<"board" | "list">("board");
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
   const [initialLoaded, setInitialLoaded] = useState(false);
@@ -153,24 +154,29 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
 
   // Load Auto-Posts
   // Load Auto-Posts
-  const loadPosts = useCallback(async () => {
+  const loadPosts = useCallback(async (signal?: AbortSignal) => {
     try {
-      const raw = await fetchApi(`/guilds/${guildId}/auto_posts`);
+      const raw = await fetchApi(`/guilds/${guildId}/auto_posts`, undefined, { signal });
+      if (signal?.aborted) return;
       const data = raw || {};
       setPosts(data);
+      setInitialLoaded(true);
       const keys = Object.keys(data);
       if (keys.length > 0) {
-        setActiveKey((prev) => (prev && data[prev] ? prev : keys[0]));
+        setActiveKey((prev) => (prev && data[prev] ? prev : null));
       }
     } catch (err) {
+      if (signal?.aborted) return;
       toast("Failed to load auto-posts", "error");
-    } finally {
-      setInitialLoaded(true);
     }
   }, [guildId, toast]);
 
   useEffect(() => {
-    loadPosts();
+    setInitialLoaded(false);
+    setPosts({});
+    const controller = new AbortController();
+    loadPosts(controller.signal);
+    return () => controller.abort();
   }, [loadPosts]);
 
   // Auto-Save callback
@@ -183,6 +189,7 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
         });
       } catch (err) {
         toast("Error auto-saving auto-post configuration", "error");
+        throw err;
       }
     },
     [guildId, toast]
@@ -191,6 +198,7 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
   const { isSaving, lastSaved, triggerSaveNow } = useDebouncedAutoSave({
     value: posts,
     enabled: initialLoaded,
+    contextKey: guildId,
     delay: 600,
     onSave: savePosts,
     onError: () => toast("Auto-save failed", "error"),
@@ -262,7 +270,7 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
       const nextPosts = { ...posts, [key]: newPost };
       setPosts(nextPosts);
       setActiveKey(key);
-      await savePosts(nextPosts);
+      try { await savePosts(nextPosts); } catch { return; }
       toast(`Created auto-post "${trimmed}"`, "success");
     } else if (promptState.actionType === "new_cat") {
       const key = `${trimmed}/New Auto-Post`;
@@ -274,7 +282,7 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
       const nextPosts = { ...posts, [key]: newPost };
       setPosts(nextPosts);
       setActiveKey(key);
-      await savePosts(nextPosts);
+      try { await savePosts(nextPosts); } catch { return; }
       toast(`Created category "${trimmed}"`, "success");
     } else if (promptState.actionType === "rename_post" && promptState.targetKey) {
       const oldKey = promptState.targetKey;
@@ -313,7 +321,7 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
         setPosts(nextPosts);
         const keys = Object.keys(nextPosts);
         if (activeKey === keyToDelete) {
-          setActiveKey(keys.length > 0 ? keys[0] : null);
+          setActiveKey(null);
         }
         toast("Auto-post deleted", "success");
       } catch (err) {
@@ -334,261 +342,85 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
     return `${minutes} Minutes`;
   };
 
+  const boardColumns = Object.entries(categories).map(([categoryName, postKeys]) => ({
+    id: categoryName,
+    title: categoryName,
+    onAdd: () => promptNewPost(categoryName),
+    addLabel: "New auto-post",
+    cards: postKeys.map((key) => {
+      const post = posts[key];
+      const name = key.split("/")[1] || key;
+      return {
+        id: key,
+        title: name,
+        preview: (post?.title || post?.content || post?.description || "").trim() || "Empty message",
+        status: !post?.channel_id ? { tone: "danger" as const, label: "Needs channel" } : post?.enabled ? { tone: "success" as const, label: "Active" } : { tone: "warning" as const, label: "Paused" },
+        chips: [`Every ${formatInterval(post?.interval_minutes || 60)}`, post?.post_type === "plain" ? "Plain text" : "Embed"],
+        footer: post?.last_posted_at ? `Last posted ${new Date(post.last_posted_at).toLocaleString()}` : "Never posted",
+        menu: [
+          { label: "Rename", onClick: () => setPromptState({ open: true, title: "Rename Post", label: "New Name", defaultValue: name, targetKey: key, actionType: "rename_post" }) },
+          { label: "Delete", danger: true, onClick: () => setPromptState({ open: true, title: "Delete Post", label: `Type "${name}" to confirm deletion:`, defaultValue: name, targetKey: key, actionType: "delete_post" }) },
+        ],
+      };
+    }),
+  }));
+
+  const promptNewPost = (cat: string) =>
+    setPromptState({ open: true, title: cat === DEFAULT_CATEGORY ? "Create Auto-Post" : `Add Post to ${cat}`, label: "Post Title", targetCat: cat, actionType: "new_post" });
+
+  const status = activePost
+    ? !activePost.channel_id
+      ? { tone: "danger" as const, text: "Needs channel" }
+      : !activePost.enabled
+      ? { tone: "warning" as const, text: "Paused" }
+      : { tone: "success" as const, text: "Active" }
+    : null;
+
   return (
     <div className="space-y-6 pb-12">
-      <DashboardPageHero
-        title="Auto-Post System"
-        subtitle="Configure scheduled recurring messages that automatically repost and delete the previous message on set intervals."
+      <PageTitle
         icon={RotateCwIcon}
+        title="Auto-Post"
+        description="Scheduled messages that repost on an interval and remove the previous one."
+        actions={
+          <Button size="sm" className="rounded-full" onClick={() => promptNewPost(DEFAULT_CATEGORY)}>
+            <PlusIcon className="h-3.5 w-3.5" /> New auto-post
+          </Button>
+        }
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Navigation: Categories & Draft Posts */}
-        <div className="lg:col-span-4 xl:col-span-3">
-          <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4.5 backdrop-blur-xl shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-slate-200 via-slate-400 to-slate-200 bg-clip-text text-transparent">
-                Post Categories
-              </h3>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2.5 text-xs text-blue-400 hover:bg-blue-500/10 transition-all duration-200 rounded-lg font-medium"
-                onClick={() =>
-                  setPromptState({
-                    open: true,
-                    title: "Create Category",
-                    label: "Category Name",
-                    actionType: "new_cat",
-                  })
-                }
-              >
-                <PlusIcon className="mr-1 h-3.5 w-3.5" /> Category
-              </Button>
-            </div>
+      <ViewSwitch value={view} onChange={setView}>
+        <span className="text-xs text-muted-foreground">{Object.values(posts).length} schedules · {Object.values(posts).filter((p) => p.enabled && p.channel_id).length} active</span>
+      </ViewSwitch>
 
-            <div className="space-y-3">
-              {Object.keys(categories).length === 0 && (
-                <div className="p-4 text-center text-xs text-slate-500 rounded-xl border border-white/5 bg-white/[0.01]">
-                  No auto-posts configured. Click below to add your first post.
-                </div>
-              )}
+      {initialLoaded === false ? null : Object.keys(categories).length === 0 ? (
+        <EmptyPanel icon={RotateCwIcon} title="No auto-posts yet" description="Create your first schedule." action={<Button size="sm" className="rounded-full" onClick={() => promptNewPost(DEFAULT_CATEGORY)}><PlusIcon className="h-3.5 w-3.5" /> New auto-post</Button>} />
+      ) : (
+        <Board
+          columns={boardColumns}
+          view={view}
+          onOpen={(id) => setActiveKey(id)}
+          onAddColumn={() => setPromptState({ open: true, title: "Create Category", label: "Category Name", actionType: "new_cat" })}
+        />
+      )}
 
-              {Object.entries(categories).map(([categoryName, postKeys]) => {
-                const isCollapsed = collapsedCats[categoryName];
-                return (
-                  <div
-                    key={categoryName}
-                    className="rounded-xl border border-white/10 bg-white/[0.02] overflow-hidden transition-all duration-200 hover:border-white/20"
-                  >
-                    <div className="flex items-center justify-between px-3 py-2.5 bg-white/[0.02]">
-                      <button
-                        onClick={() =>
-                          setCollapsedCats((prev) => ({ ...prev, [categoryName]: !prev[categoryName] }))
-                        }
-                        className="flex flex-1 items-center gap-2 text-left text-xs font-semibold text-slate-200 transition hover:text-white"
-                      >
-                        {isCollapsed ? (
-                          <ChevronRightIcon className="h-3.5 w-3.5 text-slate-400" />
-                        ) : (
-                          <ChevronDownIcon className="h-3.5 w-3.5 text-slate-400" />
-                        )}
-                        <FolderIcon className="h-3.5 w-3.5 text-blue-400 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
-                        <span className="truncate">{categoryName}</span>
-                        <span className="rounded-full bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 text-[10px] font-semibold text-blue-300">
-                          {postKeys.length}
-                        </span>
-                      </button>
-
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0 text-slate-400 hover:text-white hover:bg-white/10 rounded-md transition"
-                        title="Add post to category"
-                        onClick={() =>
-                          setPromptState({
-                            open: true,
-                            title: `Add Post to ${categoryName}`,
-                            label: "Post Title",
-                            targetCat: categoryName,
-                            actionType: "new_post",
-                          })
-                        }
-                      >
-                        <PlusIcon className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-
-                    {!isCollapsed && (
-                      <div className="space-y-1 p-1.5 pt-1">
-                        {postKeys.map((key) => {
-                          const post = posts[key];
-                          const isActive = activeKey === key;
-                          const name = key.split("/")[1] || key;
-                          return (
-                            <div
-                              key={key}
-                              className={`group flex items-center justify-between rounded-lg px-3 py-2 text-xs transition-all duration-200 cursor-pointer ${
-                                isActive
-                                  ? "bg-gradient-to-r from-blue-600/25 to-indigo-600/15 font-semibold text-blue-300 border border-blue-500/40 shadow-[0_0_20px_rgba(59,130,246,0.2)] transform translate-x-0.5"
-                                  : "text-slate-300 hover:bg-white/[0.04] hover:text-white hover:translate-x-0.5"
-                              }`}
-                              onClick={() => setActiveKey(key)}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                {post?.enabled && post?.channel_id ? (
-                                  <span className="relative flex h-2 w-2 shrink-0">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                                  </span>
-                                ) : (
-                                  <span className="h-2 w-2 rounded-full bg-slate-600 shrink-0" />
-                                )}
-                                <span className="truncate">{name}</span>
-                              </div>
-
-                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button
-                                  className="p-1 text-slate-400 hover:text-white transition"
-                                  title="Rename"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setPromptState({
-                                      open: true,
-                                      title: "Rename Post",
-                                      label: "New Name",
-                                      defaultValue: name,
-                                      targetKey: key,
-                                      actionType: "rename_post",
-                                    });
-                                  }}
-                                >
-                                  <EditIcon className="h-3 w-3" />
-                                </button>
-                                <button
-                                  className="p-1 text-slate-400 hover:text-rose-400 transition"
-                                  title="Delete"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setPromptState({
-                                      open: true,
-                                      title: "Delete Post",
-                                      label: `Type "${name}" to confirm deletion:`,
-                                      defaultValue: name,
-                                      targetKey: key,
-                                      actionType: "delete_post",
-                                    });
-                                  }}
-                                >
-                                  <Trash2Icon className="h-3 w-3" />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              <Button
-                variant="outline"
-                className="w-full justify-center border-dashed border-white/20 py-2.5 text-xs font-semibold text-slate-300 hover:border-blue-500 hover:text-blue-400 transition-all duration-200 rounded-xl"
-                onClick={() =>
-                  setPromptState({
-                    open: true,
-                    title: "Create Auto-Post",
-                    label: "Post Title",
-                    targetCat: DEFAULT_CATEGORY,
-                    actionType: "new_post",
-                  })
-                }
-              >
-                <PlusIcon className="mr-1.5 h-3.5 w-3.5" /> Add New Auto-Post
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Panel: Auto-Post Settings & Editor */}
-        <div className="lg:col-span-8 xl:col-span-9 space-y-6">
-          {!activePost ? (
-            <div className="flex h-72 flex-col items-center justify-center rounded-2xl border border-white/10 bg-slate-950/60 text-center backdrop-blur-xl shadow-2xl">
-              <RotateCwIcon className="mb-3 h-12 w-12 text-slate-600 animate-spin-slow" />
-              <h3 className="text-base font-semibold text-slate-300">No Auto-Post Selected</h3>
-              <p className="mt-1 text-xs text-slate-500">Select an existing post from the sidebar or create a new one.</p>
-            </div>
-          ) : (
-            <>
-              {/* Header Status & Control Bar */}
-              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl shadow-2xl space-y-5 relative overflow-hidden">
-                <div className="absolute -top-24 -right-24 h-48 w-48 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
-
-                <div className="flex flex-wrap items-center justify-between gap-4 relative z-10">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <h2 className="text-xl font-extrabold text-white tracking-tight">{activePost.name}</h2>
-                      <span className="rounded-md bg-white/10 border border-white/10 px-2.5 py-0.5 text-xs font-semibold text-slate-300">
-                        {activePost.category}
-                      </span>
-                      {(() => {
-                        if (!activePost.channel_id) {
-                          return (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-semibold text-rose-400">
-                              <span className="h-2 w-2 rounded-full bg-rose-500" />
-                              Needs Channel
-                            </span>
-                          );
-                        }
-                        if (!activePost.enabled) {
-                          return (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-400">
-                              <span className="h-2 w-2 rounded-full bg-amber-500" />
-                              Paused
-                            </span>
-                          );
-                        }
-                        return (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.2)]">
-                            <span className="relative flex h-2 w-2">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                            </span>
-                            Active Schedule
-                          </span>
-                        );
-                      })()}
-                    </div>
-                    <p className="mt-1 text-xs text-slate-400">
-                      Configure interval schedules, channel targets, and message embeds.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border border-white/10 bg-black/40">
-                      {isSaving ? (
-                        <>
-                          <RotateCwIcon className="h-3.5 w-3.5 text-blue-400 animate-spin" />
-                          <span className="text-blue-300 font-medium">Saving...</span>
-                        </>
-                      ) : lastSaved ? (
-                        <>
-                          <CheckCircle2Icon className="h-3.5 w-3.5 text-emerald-400" />
-                          <span className="text-emerald-300 font-medium">Auto-saved</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2Icon className="h-3.5 w-3.5 text-slate-400" />
-                          <span className="text-slate-400">Ready</span>
-                        </>
-                      )}
-                    </div>
-
+      <Drawer
+        open={!!activePost}
+        onClose={() => setActiveKey(null)}
+        title={activePost?.name || ""}
+        badge={activePost && (<>
+          <Chip>{activePost.category}</Chip>
+          {status && <Chip tone={status.tone} dot>{status.text}</Chip>}
+        </>)}
+        subtitle={activePost && (<>Last posted {activePost.last_posted_at ? <span className="text-slate-200">{new Date(activePost.last_posted_at).toLocaleString()}</span> : "never"}{activePost.last_message_id && <> · <span className="font-mono text-xs">{activePost.last_message_id}</span></>}</>)}
+        actions={activePost && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="mr-1 text-xs text-muted-foreground">
+                      {isSaving ? "Saving..." : lastSaved ? "Auto-saved" : "Ready"}
+                    </span>
                     <Button
-                      variant="default"
                       size="sm"
-                      className="bg-emerald-600 text-white hover:bg-emerald-500 font-semibold rounded-lg transition cursor-pointer"
+                      className="rounded-full"
                       disabled={isSaving}
                       onClick={async () => {
                         try {
@@ -599,252 +431,126 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
                         }
                       }}
                     >
-                      {isSaving ? (
-                        <>
-                          <RotateCwIcon className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Saving...
-                        </>
-                      ) : (
-                        <>
-                          <SaveIcon className="mr-1.5 h-3.5 w-3.5" /> Save Changes
-                        </>
-                      )}
+                      {isSaving ? <RotateCwIcon className="h-3.5 w-3.5 animate-spin" /> : <SaveIcon className="h-3.5 w-3.5" />}
+                      {isSaving ? "Saving..." : "Save"}
                     </Button>
                     <Button
-                      variant={activePost.enabled ? "outline" : "default"}
                       size="sm"
-                      className={
-                        activePost.enabled
-                          ? "border-amber-500/40 text-amber-400 hover:bg-amber-500/10 rounded-lg transition"
-                          : "bg-emerald-600 text-white hover:bg-emerald-500 rounded-lg transition"
-                      }
+                      variant={activePost.enabled ? "warning" : "success"}
+                      className="rounded-full"
                       onClick={() => updateActivePostField("enabled", !activePost.enabled)}
                     >
-                      {activePost.enabled ? (
-                        <>
-                          <PauseIcon className="mr-1.5 h-3.5 w-3.5" /> Pause Schedule
-                        </>
-                      ) : (
-                        <>
-                          <PlayIcon className="mr-1.5 h-3.5 w-3.5" /> Enable Schedule
-                        </>
-                      )}
+                      {activePost.enabled ? <><PauseIcon className="h-3.5 w-3.5" /> Pause</> : <><PlayIcon className="h-3.5 w-3.5" /> Enable</>}
                     </Button>
+                    <Button size="sm" variant="secondary" className="rounded-full" disabled={postingNow || !activePost.channel_id} onClick={handlePostNow}>
+                      {postingNow ? <RotateCwIcon className="h-3.5 w-3.5 animate-spin" /> : <SendIcon className="h-3.5 w-3.5" />}
+                      {postingNow ? "Posting..." : "Post now"}
+                    </Button>
+                  </div>
 
-                    <Button
-                      variant="default"
-                      size="sm"
-                      className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold shadow-lg shadow-blue-600/25 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] rounded-lg"
-                      disabled={postingNow || !activePost.channel_id}
-                      onClick={handlePostNow}
-                    >
-                      {postingNow ? (
-                        <>
-                          <RotateCwIcon className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Posting...
-                        </>
-                      ) : (
-                        <>
-                          <SendIcon className="mr-1.5 h-3.5 w-3.5" /> Post Now & Reset Timer
-                        </>
-                      )}
-                    </Button>
+        )}
+      >
+        {activePost && (
+          <div className="space-y-6">
+            <Panel>
+                <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-foreground">Target channel <span className="text-rose-400">*</span></label>
+                    <ChannelSelect guildId={guildId} value={activePost.channel_id} onChange={(val) => updateActivePostField("channel_id", val)} />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-foreground">Mention role <span className="font-normal text-muted-foreground">(optional)</span></label>
+                    <RoleSelect guildId={guildId} value={activePost.ping_role_id} onChange={(val) => updateActivePostField("ping_role_id", val)} />
                   </div>
                 </div>
 
-                {/* Target Channel & Interval Configuration */}
-                <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-300">
-                      Target Channel <span className="text-rose-400">*</span>
-                    </label>
-                    <ChannelSelect
-                      guildId={guildId}
-                      value={activePost.channel_id}
-                      onChange={(val) => updateActivePostField("channel_id", val)}
-                    />
+                <Tile className="mt-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="flex items-center gap-2 text-sm font-medium text-white"><ClockIcon className="h-4 w-4 text-muted-foreground" /> Repost interval</p>
+                    <Chip>Every {formatInterval(activePost.interval_minutes)}</Chip>
                   </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-300">
-                      Mention Role (Optional)
-                    </label>
-                    <RoleSelect
-                      guildId={guildId}
-                      value={activePost.ping_role_id}
-                      onChange={(val) => updateActivePostField("ping_role_id", val)}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Segmented
+                      value={activePost.interval_minutes}
+                      onChange={(v) => updateActivePostField("interval_minutes", v)}
+                      options={[
+                        { value: 60, label: "1 hour" },
+                        { value: 600, label: "10 hours" },
+                        { value: 1440, label: "24 hours" },
+                      ]}
                     />
-                  </div>
-                </div>
-
-                {/* Repost Interval Selector */}
-                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-                      <ClockIcon className="h-4 w-4 text-blue-400 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]" /> Auto-Repost & Deletion Interval
+                    <span className="text-sm text-muted-foreground">or custom</span>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min={1}
+                        className="h-9 w-28"
+                        value={activePost.interval_minutes || 60}
+                        onChange={(e) => updateActivePostField("interval_minutes", Math.max(1, parseInt(e.target.value) || 60))}
+                      />
+                      <span className="text-sm text-muted-foreground">minutes</span>
                     </div>
-                    <span className="text-xs text-blue-400 font-bold tracking-wide">
-                      Current: {formatInterval(activePost.interval_minutes)}
-                    </span>
                   </div>
+                  <p className="text-xs text-muted-foreground">The bot deletes the previous post and sends a fresh message. Minimum 1 minute.</p>
+                </Tile>
+            </Panel>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {[
-                      { label: "1 Hour (1h)", mins: 60 },
-                      { label: "10 Hours (10h)", mins: 600 },
-                      { label: "24 Hours (24h)", mins: 1440 },
-                    ].map((preset) => (
-                      <button
-                        key={preset.mins}
-                        type="button"
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all duration-150 cursor-pointer ${
-                          activePost.interval_minutes === preset.mins
-                            ? "border-blue-500/80 bg-gradient-to-r from-blue-600/30 to-indigo-600/20 text-blue-300 shadow-[0_0_15px_rgba(59,130,246,0.25)] ring-1 ring-blue-400/50"
-                            : "border-white/10 bg-black/40 text-slate-300 hover:border-white/20 hover:bg-white/10"
-                        }`}
-                        onClick={() => updateActivePostField("interval_minutes", preset.mins)}
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-3 pt-1">
-                    <label className="text-xs text-slate-400 whitespace-nowrap">Custom Interval (Minutes):</label>
-                    <Input
-                      type="number"
-                      min={1}
-                      className="h-8 w-28 text-xs bg-black/40 border-white/10 focus:border-blue-500"
-                      value={activePost.interval_minutes || 60}
-                      onChange={(e) => {
-                        const val = Math.max(1, parseInt(e.target.value) || 60);
-                        updateActivePostField("interval_minutes", val);
-                      }}
-                    />
-                    <span className="text-[11px] text-slate-500">
-                      (Minimum 1 minute. The bot deletes the previous post and sends a fresh message.)
-                    </span>
-                  </div>
-                </div>
-
-                {/* Execution State Metadata */}
-                <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400 border-t border-white/5 pt-3">
-                  <div>
-                    <span className="text-slate-500">Last Posted:</span>{" "}
-                    {activePost.last_posted_at ? (
-                      <span className="text-slate-300 font-medium">
-                        {new Date(activePost.last_posted_at).toLocaleString()}
-                      </span>
-                    ) : (
-                      <span className="text-slate-500 italic">Never</span>
-                    )}
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Last Message ID:</span>{" "}
-                    {activePost.last_message_id ? (
-                      <span className="text-slate-300 font-mono">{activePost.last_message_id}</span>
-                    ) : (
-                      <span className="text-slate-500 italic">N/A</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Message Format Mode Selector & Content Editor */}
-              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl shadow-2xl space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
-                  <div>
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wider">Message Content & Format</h3>
-                    <p className="mt-0.5 text-xs text-slate-400">
-                      Choose whether to send your auto-post as plain text or as a rich Discord embed card.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-black/60 p-1">
-                    <button
-                      type="button"
-                      className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
-                        activePost.post_type === "plain"
-                          ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md"
-                          : "text-slate-400 hover:text-white"
-                      }`}
-                      onClick={() => updateActivePostField("post_type", "plain")}
-                    >
-                      <FileTextIcon className="h-3.5 w-3.5" /> Plain Text
-                    </button>
-                    <button
-                      type="button"
-                      className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
-                        activePost.post_type === "embed"
-                          ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md"
-                          : "text-slate-400 hover:text-white"
-                      }`}
-                      onClick={() => updateActivePostField("post_type", "embed")}
-                    >
-                      <SparklesIcon className="h-3.5 w-3.5" /> Rich Embed Card
-                    </button>
-                  </div>
-                </div>
-
+              <Panel
+                title="Message"
+                description="Send plain text or a rich Discord embed."
+                actions={
+                  <Segmented
+                    value={activePost.post_type}
+                    onChange={(v) => updateActivePostField("post_type", v)}
+                    options={[
+                      { value: "plain", label: "Plain text", icon: FileTextIcon },
+                      { value: "embed", label: "Rich embed", icon: SparklesIcon },
+                    ]}
+                  />
+                }
+              >
                 {activePost.post_type === "plain" ? (
-                  <div className="space-y-4">
+                  <div className="space-y-5">
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-300">
-                        Plain Text Message Body <span className="text-rose-400">*</span>
-                      </label>
+                      <label className="mb-2 block text-sm font-medium text-foreground">Message body <span className="text-rose-400">*</span></label>
                       <Textarea
-                        rows={14}
-                        placeholder="Type your plain text auto-post message here... (Supports multiline formatting, custom emojis, URLs, and role mentions)"
-                        className="bg-black/40 text-xs text-white placeholder:text-slate-500 font-mono min-h-[260px] resize-y border-white/10 focus:border-blue-500"
+                        rows={12}
+                        placeholder="Type your message... (supports multiline formatting, custom emojis, URLs and role mentions)"
+                        className="min-h-[240px] resize-y font-mono text-[13px]"
                         value={activePost.content || ""}
                         onChange={(e) => updateActivePostField("content", e.target.value)}
                       />
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        In Plain Text mode, your post is sent directly without any surrounding Discord embed card box.
-                      </p>
+                      <p className="mt-2 text-xs text-muted-foreground">Sent directly, without an embed box around it.</p>
                     </div>
 
-                    <div className="pt-2 border-t border-white/5 space-y-3">
-                      <ImageUploader
-                        onApplyImage={(url) => updateActivePostField("image_url", url)}
-                        onAddMultiImage={(url) => updateActivePostField("images", [...(activePost.images || []), url])}
-                      />
-                    </div>
+                    <ImageUploader
+                      onApplyImage={(url) => updateActivePostField("image_url", url)}
+                      onAddMultiImage={(url) => updateActivePostField("images", [...(activePost.images || []), url])}
+                    />
 
                     {(activePost.image_url || (activePost.images && activePost.images.length > 0)) && (
-                      <div className="rounded-xl border border-white/10 bg-black/20 p-3.5 space-y-2">
-                        <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                          <ImageIcon className="h-3.5 w-3.5 text-blue-400" /> Attached Image URLs
-                        </label>
+                      <Tile className="space-y-2">
+                        <p className="flex items-center gap-2 text-sm font-medium text-white"><ImageIcon className="h-4 w-4 text-muted-foreground" /> Attached images</p>
                         {activePost.image_url && (
-                          <div className="flex items-center justify-between gap-2 rounded-lg bg-white/5 p-2.5 text-xs text-slate-300">
-                            <span className="truncate text-slate-400 font-mono text-[11px]">Main Image: {activePost.image_url}</span>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-6 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 text-[11px]"
-                              onClick={() => updateActivePostField("image_url", "")}
-                            >
-                              Remove Main
-                            </Button>
+                          <div className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-3 py-2 text-xs">
+                            <span className="truncate font-mono text-muted-foreground">Main: {activePost.image_url}</span>
+                            <Button size="sm" variant="ghost" className="h-7 text-rose-400 hover:text-rose-300" onClick={() => updateActivePostField("image_url", "")}>Remove</Button>
                           </div>
                         )}
                         {(activePost.images || []).map((imgUrl, idx) => (
-                          <div key={idx} className="flex items-center justify-between gap-2 rounded-lg bg-white/5 p-2.5 text-xs text-slate-300">
-                            <span className="truncate text-slate-400 font-mono text-[11px]">Image #{idx + 1}: {imgUrl}</span>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-6 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 text-[11px]"
+                          <div key={idx} className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-3 py-2 text-xs">
+                            <span className="truncate font-mono text-muted-foreground">#{idx + 1}: {imgUrl}</span>
+                            <Button size="sm" variant="ghost" className="h-7 text-rose-400 hover:text-rose-300"
                               onClick={() => {
                                 const nextImgs = [...(activePost.images || [])];
                                 nextImgs.splice(idx, 1);
                                 updateActivePostField("images", nextImgs);
-                              }}
-                            >
+                              }}>
                               Remove
                             </Button>
                           </div>
                         ))}
-                      </div>
+                      </Tile>
                     )}
                   </div>
                 ) : (
@@ -853,6 +559,7 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
                       content: activePost.content,
                       title: activePost.title,
                       description: activePost.description,
+                      color: activePost.color ?? "#3b82f6",
                       thumbnail_url: activePost.thumbnail_url,
                       image_url: activePost.image_url,
                       images: activePost.images,
@@ -860,95 +567,63 @@ export default function AutoPostPage({ params }: { params: Promise<{ guildId: st
                     }}
                     onChange={(k, val) => updateActivePostField(k, val)}
                     bottomChildren={
-                      <div className="space-y-4 pt-4 border-t border-white/10">
+                      <div className="space-y-5 pt-4">
                         <div className="flex flex-col gap-3">
-                          <label className="text-xs font-semibold text-slate-300">Link Buttons (Up to 5 Buttons)</label>
+                          <label className="text-sm font-medium text-foreground">Link buttons <span className="font-normal text-muted-foreground">(up to 5)</span></label>
                           {(activePost.buttons || []).map((btn, idx) => (
-                            <div key={idx} className="flex gap-2 items-center">
+                            <div key={idx} className="flex items-center gap-2">
                               <Input
-                                placeholder="Button Label"
+                                placeholder="Button label"
                                 value={btn.label || ""}
                                 onChange={(e) => {
                                   const nextButtons = [...(activePost.buttons || [])];
                                   nextButtons[idx] = { ...nextButtons[idx], label: e.target.value };
                                   updateActivePostField("buttons", nextButtons);
                                 }}
-                                className="flex-1 bg-black/40 text-xs border-white/10"
+                                className="flex-1"
                               />
                               <Input
-                                placeholder="URL (https://...)"
+                                placeholder="https://..."
                                 value={btn.url || ""}
                                 onChange={(e) => {
                                   const nextButtons = [...(activePost.buttons || [])];
                                   nextButtons[idx] = { ...nextButtons[idx], url: e.target.value };
                                   updateActivePostField("buttons", nextButtons);
                                 }}
-                                className="flex-[2] bg-black/40 text-xs border-white/10"
+                                className="flex-[2]"
                               />
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-8 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                                onClick={() => {
-                                  const nextButtons = (activePost.buttons || []).filter((_, i) => i !== idx);
-                                  updateActivePostField("buttons", nextButtons);
-                                }}
-                              >
-                                <Trash2Icon className="h-3.5 w-3.5" />
+                              <Button size="icon" variant="ghost" className="text-rose-400 hover:text-rose-300" onClick={() => updateActivePostField("buttons", (activePost.buttons || []).filter((_, i) => i !== idx))}>
+                                <Trash2Icon className="h-4 w-4" />
                               </Button>
                             </div>
                           ))}
                           {(activePost.buttons || []).length < 5 && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="w-fit border-dashed border-white/20 text-xs text-slate-300 hover:border-blue-500 hover:text-blue-400 rounded-lg"
-                              onClick={() => {
-                                const nextButtons = [...(activePost.buttons || []), { label: "Learn More", url: "https://" }];
-                                updateActivePostField("buttons", nextButtons);
-                              }}
-                            >
-                              <PlusIcon className="mr-1.5 h-3.5 w-3.5" /> Add Link Button
+                            <Button variant="outline" size="sm" className="w-fit rounded-full" onClick={() => updateActivePostField("buttons", [...(activePost.buttons || []), { label: "Learn More", url: "https://" }])}>
+                              <PlusIcon className="h-3.5 w-3.5" /> Add link button
                             </Button>
                           )}
-                        </div>
-
-                        <div className="pt-2">
-                          <ImageUploader
-                            onApplyImage={(url) => updateActivePostField("image_url", url)}
-                            onAddMultiImage={(url) => updateActivePostField("images", [...(activePost.images || []), url])}
-                          />
                         </div>
                       </div>
                     }
                   />
                 )}
+              </Panel>
 
-                {/* Bottom Delete Control */}
-                <div className="flex justify-end pt-3 border-t border-white/5">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 text-xs font-semibold rounded-lg"
-                    onClick={() =>
-                      setPromptState({
-                        open: true,
-                        title: "Delete Auto-Post",
-                        label: `Type "${activePost.name}" to confirm deletion:`,
-                        defaultValue: activePost.name,
-                        targetKey: activeKey || undefined,
-                        actionType: "delete_post",
-                      })
-                    }
-                  >
-                    <Trash2Icon className="mr-1.5 h-3.5 w-3.5" /> Delete Auto-Post
-                  </Button>
-                </div>
+              <div className="flex justify-end">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-rose-400 hover:bg-rose-500/10 hover:text-rose-300"
+                  onClick={() =>
+                    setPromptState({ open: true, title: "Delete Auto-Post", label: `Type "${activePost.name}" to confirm deletion:`, defaultValue: activePost.name, targetKey: activeKey || undefined, actionType: "delete_post" })
+                  }
+                >
+                  <Trash2Icon className="h-3.5 w-3.5" /> Delete auto-post
+                </Button>
               </div>
-            </>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
+      </Drawer>
 
       <PromptModal
         open={promptState.open}

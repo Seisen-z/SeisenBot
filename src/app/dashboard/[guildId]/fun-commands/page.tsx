@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { PageTitle, SettingCard, SaveBar } from "@/components/ui/kit";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
 import { 
   SmileIcon,
@@ -15,7 +15,9 @@ import {
   QuoteIcon,
   BrainIcon,
   FlameIcon,
-  HeartIcon
+  HeartIcon,
+  PlusIcon,
+  XIcon
 } from "lucide-react";
 
 interface FunConfig {
@@ -154,105 +156,81 @@ export default function FunCommandsPage({ params }: { params: Promise<{ guildId:
     }
   };
 
-  const updateCategory = (text: string) => {
-    const lines = text
-      .split("\n")
-      .map(line => line.trim())
-      .filter(line => line.length > 0);
-    
-    setConfig(prev => ({
-      ...prev,
-      [activeCategory]: lines
-    }));
+  const [draft, setDraft] = useState("");
+
+  const addItems = (text: string) => {
+    const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return;
+    setConfig((prev) => ({ ...prev, [activeCategory]: [...(prev[activeCategory] || []), ...lines.filter((l) => !(prev[activeCategory] || []).includes(l))] }));
+    setDraft("");
   };
+  const removeItem = (idx: number) =>
+    setConfig((prev) => ({ ...prev, [activeCategory]: (prev[activeCategory] || []).filter((_, i) => i !== idx) }));
 
   const activeData = config[activeCategory] || [];
-  const activeInfo = commandCategories.find(c => c.key === activeCategory);
+  const activeInfo = commandCategories.find((c) => c.key === activeCategory);
+  const total = commandCategories.reduce((n, c) => n + (config[c.key]?.length || 0), 0);
+  const slash: Record<string, string> = { eight_ball: "/8ball", roasts: "/roast", compliments: "/compliment", jokes: "/joke", fun_facts: "/funfact", riddles: "/riddle", quotes: "/quote", hello_greetings: "/hello" };
 
   return (
-    <div className="space-y-6 p-6">
-      <DashboardPageHero
-        icon={SparklesIcon}
-        title="Fun Commands"
-        subtitle="Customize responses for fun interaction commands across your server"
-      />
+    <div className="space-y-6 pb-28">
+      <PageTitle icon={SparklesIcon} title="Fun commands" description={`Custom replies for your server's fun commands. ${total} responses across ${commandCategories.length} commands.`} />
 
-      <div className="glass-card rounded-2xl border border-white/10 bg-discord-dark/60 p-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-          {/* Category List */}
-          <div className="space-y-2">
-            <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-discord-text-muted">
-              Command Categories
-            </h3>
-            {commandCategories.map((category) => {
-              const Icon = category.icon;
-              const count = config[category.key]?.length || 0;
-              const isActive = activeCategory === category.key;
-
-              return (
-                <button
-                  key={category.key}
-                  onClick={() => setActiveCategory(category.key)}
-                  className={`group flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition-all ${
-                    isActive
-                      ? "bg-white/12 text-white shadow-lg shadow-black/40"
-                      : "text-discord-text-muted hover:bg-white/5 hover:text-white"
-                  }`}
-                >
-                  <Icon className={`h-5 w-5 ${isActive ? "text-white" : "text-discord-text-muted group-hover:text-white"}`} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{category.label}</p>
-                    <p className="text-xs text-discord-text-muted">{count} responses</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Editor */}
-          <div className="lg:col-span-3 space-y-4">
-            {activeInfo && (
-              <>
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h2 className="text-xl font-bold text-white">{activeInfo.label}</h2>
-                    <p className="mt-1 text-sm text-discord-text-muted">{activeInfo.description}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {lastSaved && (
-                      <p className="text-xs text-discord-text-muted">
-                        Saved {lastSaved.toLocaleTimeString()}
-                      </p>
-                    )}
-                    <Button
-                      onClick={handleSave}
-                      disabled={saving}
-                      className="bg-[#a3a7b0] hover:bg-[#8f939c]"
-                    >
-                      {saving ? "Saving..." : "Save Now"}
-                    </Button>
-                  </div>
-                </div>
-
-                <Textarea
-                  value={activeData.join("\n")}
-                  onChange={(e) => updateCategory(e.target.value)}
-                  placeholder={activeInfo.placeholder}
-                  className="min-h-[400px] font-mono text-sm"
-                />
-
-                <div className="flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-discord-text-muted">
-                  <SparklesIcon className="h-4 w-4 text-white" />
-                  <p>
-                    <strong className="text-white">{activeData.length}</strong> custom responses configured
-                    {activeData.length > 0 && " · One response per line"}
-                  </p>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {commandCategories.map((c) => {
+          const I = c.icon;
+          const isActive = c.key === activeCategory;
+          const count = config[c.key]?.length || 0;
+          return (
+            <button
+              key={c.key}
+              type="button"
+              onClick={() => { setActiveCategory(c.key); setDraft(""); }}
+              className={`rounded-2xl border p-4 text-left transition ${isActive ? "border-white/30 bg-white/[0.09]" : "border-white/[0.06] bg-card hover:bg-white/[0.05]"}`}
+            >
+              <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.07] text-slate-200"><I className="h-4 w-4" /></span>
+              <p className="font-mono text-sm font-semibold text-white">{slash[c.key]}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{count} {count === 1 ? "response" : "responses"}</p>
+            </button>
+          );
+        })}
       </div>
+
+      {activeInfo && (
+        <SettingCard icon={activeInfo.icon} title={activeInfo.label.replace(/^\S+\s/, "")} description={activeInfo.description}>
+          <div className="flex gap-2">
+            <Textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addItems(draft); } }}
+              rows={2}
+              placeholder="Type a response and press Enter. Paste several lines to add them all at once."
+              className="min-h-0 flex-1"
+            />
+            <Button onClick={() => addItems(draft)} disabled={!draft.trim()} className="h-auto shrink-0 rounded-xl px-5">
+              <PlusIcon className="mr-1.5 h-4 w-4" /> Add
+            </Button>
+          </div>
+
+          {activeData.length === 0 ? (
+            <p className="mt-6 rounded-xl border border-dashed border-white/10 py-10 text-center text-sm text-muted-foreground">
+              Nothing here yet, so the bot uses its built-in replies.
+            </p>
+          ) : (
+            <ul className="mt-5 grid grid-cols-1 gap-2 lg:grid-cols-2">
+              {activeData.map((item, i) => (
+                <li key={`${i}-${item}`} className="group flex items-start justify-between gap-3 rounded-xl bg-white/[0.045] px-4 py-3 text-sm text-slate-200">
+                  <span className="min-w-0 break-words">{item}</span>
+                  <button type="button" onClick={() => removeItem(i)} className="mt-0.5 shrink-0 text-muted-foreground opacity-60 transition hover:text-rose-400 group-hover:opacity-100" aria-label="Remove">
+                    <XIcon className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SettingCard>
+      )}
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} />
     </div>
   );
 }

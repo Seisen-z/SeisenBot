@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState, useMemo } from "react";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { PageTitle, StatCard } from "@/components/ui/kit";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -66,13 +66,13 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
       case 13: // Stage
         return <Volume2Icon className="h-4 w-4 text-sky-400 shrink-0" />;
       case 4: // Category
-        return <FolderIcon className="h-4 w-4 text-amber-400 shrink-0" />;
+        return <FolderIcon className="h-4 w-4 shrink-0 text-slate-400" />;
       case 15: // Forum
         return <MessageSquareIcon className="h-4 w-4 text-emerald-400 shrink-0" />;
       case 0: // Text
       case 5: // Announcement
       default:
-        return <HashIcon className="h-4 w-4 text-slate-400 shrink-0" />;
+        return <HashIcon className="h-4 w-4 text-muted-foreground shrink-0" />;
     }
   };
 
@@ -380,35 +380,35 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
     switch (state) {
       case "pending":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-500/15 px-2 py-0.5 text-[11px] font-medium text-slate-300 border border-slate-500/30">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
             <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
             Pending
           </span>
         );
       case "processing":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-medium text-blue-300 border border-blue-500/30">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-300">
             <Loader2Icon className="h-3 w-3 animate-spin text-blue-400" />
             {errorMsg || "Renaming..."}
           </span>
         );
       case "success":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 border border-emerald-500/30">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
             <CheckCircle2Icon className="h-3.5 w-3.5 text-emerald-400" />
             Saved
           </span>
         );
       case "rate-limited":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300 border border-amber-500/30" title={errorMsg}>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300" title={errorMsg}>
             <RotateCwIcon className="h-3.5 w-3.5 animate-spin text-amber-400" />
             {errorMsg || "Rate Limited (Retrying)"}
           </span>
         );
       case "error":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-300 border border-rose-500/30" title={errorMsg}>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-300" title={errorMsg}>
             <XCircleIcon className="h-3.5 w-3.5 text-rose-400" />
             Failed
           </span>
@@ -416,8 +416,8 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
       case "modified":
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300 border border-indigo-500/30">
-            <span className="h-1.5 w-1.5 rounded-full bg-indigo-400"></span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.12] px-2.5 py-0.5 text-[11px] font-medium text-white">
+            <span className="h-1.5 w-1.5 rounded-full bg-white"></span>
             Modified
           </span>
         );
@@ -433,16 +433,12 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
     return (
       <div
         key={chanIdStr}
-        className={`shrink-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-xl border transition-all ${
-          isSubItem ? "bg-[#111216] hover:bg-[#16181d]" : "bg-[#14151a] hover:bg-[#191b22]"
-        } ${
-          isChanModified
-            ? "border-indigo-500/40 bg-indigo-950/20 shadow-[0_0_12px_rgba(99,102,241,0.12)]"
-            : "border-white/8 hover:border-white/15"
+        className={`flex shrink-0 flex-col items-start justify-between gap-3 rounded-xl p-3 transition sm:flex-row sm:items-center ${
+          isChanModified ? "bg-white/[0.10] ring-1 ring-white/25" : "bg-white/[0.04] hover:bg-white/[0.07]"
         }`}
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/5 border border-white/5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.07]">
             {getChannelIcon(channel.type)}
           </div>
           <div className="min-w-0 flex-1">
@@ -453,7 +449,7 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
               {renderStatusBadge(channel)}
             </div>
             {isChanModified && (
-              <span className="text-[11px] text-slate-400 truncate block">
+              <span className="text-[11px] text-muted-foreground truncate block">
                 Original: {channel.name}
               </span>
             )}
@@ -465,7 +461,7 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
             value={currentVal}
             onChange={(e) => handleEdit(chanIdStr, e.target.value)}
             disabled={running}
-            className="w-full sm:w-64 bg-[#090a0d] text-sm text-slate-100 border-white/12 focus:border-indigo-500/60 placeholder:text-slate-500"
+            className="w-full sm:w-64 text-sm"
             placeholder="New channel name..."
           />
 
@@ -473,7 +469,7 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
             <Button
               variant="ghost"
               size="sm"
-              className="h-9 px-2.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-lg shrink-0"
+              className="h-9 px-2.5 text-muted-foreground hover:text-white hover:bg-white/10 rounded-lg shrink-0"
               onClick={() => handleResetChannel(chanIdStr)}
               disabled={running}
               title="Revert changes"
@@ -487,65 +483,55 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
   };
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-12">
+      <PageTitle
         icon={PenLineIcon}
-        title="Channel Renamer"
-        subtitle="Batch rename multiple Discord channels organized by category. Renames run sequentially with a protective cooldown and auto-retry on rate limits."
-        stats={[
-          { label: "Total Channels", value: loading ? "..." : channels.length },
-          { label: "Categories", value: categoryList.length },
-          { label: "Modified", value: modifiedChannels.length },
-          { label: "Cooldown", value: `${cooldown}s` },
-        ]}
+        title="Channel renamer"
+        description="Batch rename channels. Renames run one at a time with a cooldown and retry on rate limits."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             {modifiedChannels.length > 0 && !running && (
-              <Button variant="outline" className="border-rose-500/40 text-rose-300 hover:bg-rose-500/10" onClick={handleResetAll}>
-                <XIcon className="mr-2 h-4 w-4" />
-                Discard All ({modifiedChannels.length})
+              <Button variant="outline" size="sm" className="rounded-full text-rose-300" onClick={handleResetAll}>
+                <XIcon className="mr-1.5 h-3.5 w-3.5" /> Discard all ({modifiedChannels.length})
               </Button>
             )}
-            <Button variant="discord" onClick={handleRename} disabled={running || modifiedChannels.length === 0}>
-              {running ? (
-                <>
-                  <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                  Renaming ({currentIdx + 1}/{modifiedChannels.length})
-                </>
-              ) : (
-                <>
-                  <PlayIcon className="mr-2 h-4 w-4" />
-                  Approve & Rename ({modifiedChannels.length})
-                </>
-              )}
+            <Button size="sm" className="rounded-full" onClick={handleRename} disabled={running || modifiedChannels.length === 0}>
+              {running ? (<><Loader2Icon className="mr-1.5 h-4 w-4 animate-spin" /> Renaming ({currentIdx + 1}/{modifiedChannels.length})</>) : (<><PlayIcon className="mr-1.5 h-4 w-4" /> Apply renames ({modifiedChannels.length})</>)}
             </Button>
-          </div>
+          </>
         }
       />
 
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Channels" value={loading ? "..." : channels.length} icon={HashIcon} />
+        <StatCard label="Categories" value={categoryList.length} icon={FolderIcon} />
+        <StatCard label="Modified" value={modifiedChannels.length} icon={PenLineIcon} />
+        <StatCard label="Cooldown" value={`${cooldown}s`} icon={RotateCwIcon} />
+      </div>
+
       {/* Progress queue banner */}
       {running && (
-        <div className="w-full rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4 flex flex-col gap-3">
+        <div className="flex w-full flex-col gap-3 rounded-2xl border border-white/[0.06] bg-card p-5">
           <div className="flex justify-between items-center text-sm">
-            <span className="font-semibold text-blue-300 flex items-center gap-2">
-              <Loader2Icon className="h-4 w-4 animate-spin text-blue-400" />
+            <span className="font-semibold text-white flex items-center gap-2">
+              <Loader2Icon className="h-4 w-4 animate-spin" />
               Batch renaming in progress...
             </span>
-            <span className="text-xs text-slate-300 font-medium">
+            <span className="text-xs text-foreground/85 font-medium">
               Renamed {currentIdx} of {modifiedChannels.length} channels
             </span>
           </div>
           
-          <div className="h-2 w-full rounded-full bg-slate-900 overflow-hidden">
+          <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
             <div
-              className="h-full bg-blue-500 transition-all duration-500"
+              className="h-full bg-white transition-all duration-500"
               style={{ width: `${(currentIdx / modifiedChannels.length) * 100}%` }}
             ></div>
           </div>
 
           {countdown > 0 && (
             <div className="text-xs text-amber-300 font-medium flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span>
+              <span className="h-2 w-2 rounded-full bg-amber-400"></span>
               Waiting {countdown}s cooldown before retry / next rename...
             </div>
           )}
@@ -553,16 +539,16 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
       )}
 
       {/* Toolbar: Filters & Settings */}
-      <div className="flex flex-col gap-4 border-b border-white/10 pb-5">
+      <div className="flex flex-col gap-4 rounded-2xl border border-white/[0.06] bg-card p-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* Search Box */}
           <div className="relative">
-            <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search channel or category..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-10 text-slate-100 bg-[#090a0d] border-white/12"
+              className="rounded-full pl-10"
               disabled={running}
             />
           </div>
@@ -572,7 +558,7 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
             <select
               value={selectedCategoryId}
               onChange={(e) => setSelectedCategoryId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 text-sm text-slate-200 outline-none transition focus:border-white/30"
+              className="h-10 w-full rounded-full px-4 text-sm"
               disabled={running}
             >
               <option value="all">📁 All Categories ({categoryList.length})</option>
@@ -590,7 +576,7 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 text-sm text-slate-200 outline-none transition focus:border-white/30"
+              className="h-10 w-full rounded-full px-4 text-sm"
               disabled={running}
             >
               <option value="all">All Channel Types</option>
@@ -602,7 +588,7 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
 
           {/* Cooldown Settings */}
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">Cooldown:</span>
+            <span className="text-[10px] font-semibold text-muted-foreground shrink-0">Cooldown:</span>
             <Input
               type="number"
               min={1}
@@ -610,23 +596,23 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
               value={cooldown}
               onChange={(e) => setCooldown(Math.max(1, parseInt(e.target.value) || 1))}
               disabled={running}
-              className="w-full bg-[#090a0d] text-slate-100 border-white/12"
+              className="w-full"
             />
-            <span className="text-xs text-slate-400 shrink-0">sec</span>
+            <span className="text-xs text-muted-foreground shrink-0">sec</span>
           </div>
         </div>
 
         {/* View Mode Toggle */}
         <div className="flex items-center justify-between pt-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10 w-fit">
+            <div className="flex w-fit items-center gap-1 rounded-full bg-white/[0.06] p-1">
               <button
                 type="button"
                 onClick={() => setViewMode("grouped")}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition ${
+                className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                   viewMode === "grouped"
-                    ? "bg-white/15 text-white shadow-sm"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-white text-neutral-900"
+                    : "text-muted-foreground hover:text-white"
                 }`}
               >
                 <LayersIcon className="h-3.5 w-3.5" />
@@ -635,10 +621,10 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
               <button
                 type="button"
                 onClick={() => setViewMode("flat")}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition ${
+                className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                   viewMode === "flat"
-                    ? "bg-white/15 text-white shadow-sm"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-white text-neutral-900"
+                    : "text-muted-foreground hover:text-white"
                 }`}
               >
                 <ListFilterIcon className="h-3.5 w-3.5" />
@@ -651,7 +637,7 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
                 variant="ghost"
                 size="sm"
                 onClick={toggleAllCollapse}
-                className="h-8 text-xs text-slate-400 hover:text-slate-200 hover:bg-white/5 rounded-xl border border-white/5"
+                className="h-8 rounded-full text-xs text-muted-foreground hover:bg-white/10 hover:text-white"
               >
                 <ChevronsUpDownIcon className="mr-1.5 h-3.5 w-3.5" />
                 Collapse / Expand All
@@ -659,26 +645,26 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
             )}
           </div>
 
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-muted-foreground">
             Showing {filteredChannels.length} channel(s)
           </span>
         </div>
       </div>
 
       {/* Channels List Container */}
-      <div className="flex flex-col gap-4 min-h-[300px] overflow-y-auto pr-1">
+      <div className="flex min-h-[300px] flex-col gap-4">
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-            <Loader2Icon className="h-8 w-8 animate-spin mb-2 text-indigo-400" />
+          <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+            <Loader2Icon className="h-8 w-8 animate-spin mb-2" />
             <p className="text-sm">Loading channels from Discord...</p>
           </div>
         ) : errorMsg ? (
-          <div className="flex flex-col items-center justify-center py-12 text-rose-400 bg-rose-500/5 rounded-2xl border border-rose-500/10">
+          <div className="flex flex-col items-center justify-center py-12 text-rose-400 bg-rose-500/5 rounded-xl border border-rose-500/10">
             <XCircleIcon className="h-8 w-8 mb-2" />
             <p className="text-sm">{errorMsg}</p>
           </div>
         ) : filteredChannels.length === 0 ? (
-          <div className="text-center py-12 text-slate-400">
+          <div className="text-center py-12 text-muted-foreground">
             <p className="text-sm">No channels match your filters.</p>
           </div>
         ) : viewMode === "flat" ? (
@@ -698,15 +684,15 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
             return (
               <div
                 key={catIdStr}
-                className="shrink-0 flex flex-col rounded-2xl border border-white/10 bg-[#0d0e12] overflow-hidden"
+                className="flex shrink-0 flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-card"
               >
                 {/* Category Header Bar */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#17181f] px-4 py-3 border-b border-white/8">
+                <div className="flex flex-col items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-3 sm:flex-row sm:items-center">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <button
                       type="button"
                       onClick={() => toggleCategoryCollapse(catIdStr)}
-                      className="text-slate-400 hover:text-white transition p-1 rounded-lg hover:bg-white/10 shrink-0"
+                      className="text-muted-foreground hover:text-white transition p-1 rounded-lg hover:bg-white/10 shrink-0"
                       title={isCollapsed ? "Expand category" : "Collapse category"}
                     >
                       {isCollapsed ? (
@@ -716,13 +702,13 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
                       )}
                     </button>
                     
-                    <FolderIcon className="h-4 w-4 text-amber-400 shrink-0" />
+                    <FolderIcon className="h-4 w-4 shrink-0 text-slate-400" />
                     
                     <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
-                      <span className="text-xs font-bold uppercase tracking-wider text-amber-400 truncate">
+                      <span className="text-sm font-semibold text-white truncate">
                         {catName}
                       </span>
-                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-300 shrink-0">
+                      <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-slate-300 shrink-0">
                         {group.channels.length} {group.channels.length === 1 ? "channel" : "channels"}
                       </span>
                       {cat && renderStatusBadge(cat)}
@@ -738,14 +724,14 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
                             value={edits[catIdStr] ?? cat.name}
                             onChange={(e) => handleEdit(catIdStr, e.target.value)}
                             disabled={running}
-                            className="w-full sm:w-56 bg-[#090a0d] text-xs text-slate-100 border-white/14 focus:border-amber-500/60"
+                            className="w-full sm:w-56 text-xs"
                             placeholder="Edit category name..."
                           />
                           {edits[catIdStr] !== undefined && edits[catIdStr] !== cat.name && (
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-8 px-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-lg"
+                              className="h-8 px-2 text-muted-foreground hover:text-white hover:bg-white/10 rounded-lg"
                               onClick={() => handleResetChannel(catIdStr)}
                               disabled={running}
                               title="Revert category name"
@@ -756,7 +742,7 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 px-2 text-slate-400 hover:text-slate-200"
+                            className="h-8 px-2 text-muted-foreground hover:text-foreground/85"
                             onClick={() => toggleCategoryRenameInput(catIdStr)}
                             title="Done editing category name"
                           >
@@ -767,7 +753,7 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 px-2.5 text-xs text-slate-400 hover:text-slate-200 hover:bg-white/10 rounded-lg border border-white/5"
+                          className="h-8 rounded-full px-3 text-xs text-muted-foreground hover:bg-white/10 hover:text-white"
                           onClick={() => toggleCategoryRenameInput(catIdStr)}
                           disabled={running}
                         >
@@ -783,7 +769,7 @@ export default function ChannelRenamerPage({ params }: { params: Promise<{ guild
                 {!isCollapsed && (
                   <div className="flex flex-col gap-2 p-3">
                     {group.channels.length === 0 ? (
-                      <p className="text-xs text-slate-500 italic px-2 py-1">
+                      <p className="text-xs text-muted-foreground italic px-2 py-1">
                         No channels match filters in this category.
                       </p>
                     ) : (

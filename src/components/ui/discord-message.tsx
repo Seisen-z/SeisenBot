@@ -184,7 +184,7 @@ function NewDiscordMessagePreview({
                 />
                 {embed.header.text && (
                   <div
-                    className="absolute left-[4%] right-[6%] top-1/2 -translate-y-1/2 text-left font-extrabold leading-tight text-white text-[1.3rem]"
+                    className="absolute left-[4%] right-[6%] top-1/2 -translate-y-1/2 text-left font-semibold leading-tight text-white text-[1.3rem]"
                     style={{ WebkitTextStroke: '5px black', paintOrder: 'stroke fill' }}
                   >
                     {embed.header.text}

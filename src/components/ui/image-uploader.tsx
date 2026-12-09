@@ -6,6 +6,8 @@ export interface ImageUploaderProps {
   onApplyImage?: (url: string) => void;
   onApplyThumbnail?: (url: string) => void;
   onAddMultiImage?: (url: string) => void;
+  /** No card or title: toolbar + grid only, for use inside another section. */
+  bare?: boolean;
 }
 
 interface AssetItem {
@@ -14,7 +16,7 @@ interface AssetItem {
   size: number;
 }
 
-export function ImageUploader({ onApplyImage, onApplyThumbnail, onAddMultiImage }: ImageUploaderProps) {
+export function ImageUploader({ onApplyImage, onApplyThumbnail, onAddMultiImage, bare }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false);
   const [assets, setAssets] = useState<AssetItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,99 +109,75 @@ export function ImageUploader({ onApplyImage, onApplyThumbnail, onAddMultiImage 
     setAssets((prev) => prev.filter((a) => a.url !== urlToRemove));
   };
 
-  return (
-    <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#15161b] p-4 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div>
-          <h4 className="text-sm font-semibold text-white">Asset Studio</h4>
-          <p className="text-[11px] text-discord-text-muted mt-0.5">
-            Previously uploaded assets are shown below — select to reuse, or upload new ones.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={loadAssets}
-            title="Refresh assets"
-            className="flex items-center justify-center rounded border border-white/5 bg-white/5 p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-            className="flex shrink-0 items-center gap-2 rounded border border-white/5 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 disabled:opacity-50"
-          >
-            {uploading ? <Loader2 className="h-4 w-4 animate-spin text-[#5865F2]" /> : <UploadCloud className="h-4 w-4 text-[#5865F2]" />}
-            Upload Images
-          </button>
-          <input
-            type="file"
-            multiple
-            accept="image/*"
-            className="hidden"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-          />
-        </div>
-      </div>
+  const actBtn = "w-full rounded-md bg-white/15 px-2 py-1.5 text-[11px] font-medium text-white backdrop-blur-none transition hover:bg-white hover:text-neutral-900";
 
-      {error && <p className="text-xs text-red-500 bg-red-500/10 p-2 rounded">{error}</p>}
+  const toolbar = (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={loadAssets}
+        title="Refresh assets"
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.07] text-muted-foreground transition hover:bg-white/15 hover:text-white"
+      >
+        <RefreshCw className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        disabled={uploading}
+        onClick={() => fileInputRef.current?.click()}
+        className="flex h-9 items-center gap-2 rounded-full bg-white px-4 text-[13px] font-medium text-neutral-900 transition hover:bg-white/90 disabled:opacity-50"
+      >
+        {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
+        Upload images
+      </button>
+      <input type="file" multiple accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileChange} />
+    </div>
+  );
+
+  return (
+    <div className={bare ? "flex flex-col gap-4" : "flex flex-col gap-4 rounded-xl bg-white/[0.04] p-4"}>
+      {bare ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">Pick an uploaded image to reuse, or add new ones.</p>
+          {toolbar}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-semibold text-white">Asset library</h4>
+            <p className="mt-0.5 text-xs text-muted-foreground">Reuse a previous upload, or add new images.</p>
+          </div>
+          {toolbar}
+        </div>
+      )}
+
+      {error && <p className="rounded-lg bg-rose-500/10 p-2 text-xs text-rose-300">{error}</p>}
 
       {loading ? (
-        <div className="flex items-center gap-2 text-xs text-slate-500 py-2">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading existing assets...
+        <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading assets...
         </div>
       ) : assets.length === 0 ? (
-        <p className="text-xs text-slate-500 italic py-1">No assets uploaded yet. Upload an image to get started.</p>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 py-10 text-sm text-muted-foreground transition hover:border-white/30 hover:text-white"
+        >
+          <UploadCloud className="h-6 w-6" />
+          Drop or click to upload your first image
+        </button>
       ) : (
-        <div className="flex gap-3 mt-2 border-t border-white/5 pt-3 overflow-x-auto pb-2 scrollbar-thin">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {assets.map((asset, i) => (
-            <div
-              key={asset.url + i}
-              className="relative flex flex-col h-[160px] w-[160px] shrink-0 overflow-hidden rounded-lg bg-black/40 border border-white/5 group transition-colors hover:border-[#5865F2]/50 hover:bg-black/60"
-            >
-              <div
-                className="h-full w-full shrink-0 bg-cover bg-center"
-                style={{ backgroundImage: `url(${asset.url})` }}
-              />
-
-              <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 gap-2">
-                <button
-                  type="button"
-                  title="Remove from view"
-                  onClick={() => removeAsset(asset.url)}
-                  className="absolute top-1 right-1 rounded p-1 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition"
-                >
-                  <Trash2 className="h-3 w-3" />
+            <div key={asset.url + i} className="group relative aspect-square overflow-hidden rounded-xl bg-black/40 ring-1 ring-white/10 transition hover:ring-white/30">
+              <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url(${asset.url})` }} />
+              <div className="absolute inset-0 flex flex-col justify-end gap-1.5 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100">
+                <button type="button" title="Remove from view" onClick={() => removeAsset(asset.url)} className="absolute right-1.5 top-1.5 rounded-md bg-black/60 p-1.5 text-rose-300 transition hover:bg-rose-500/30">
+                  <Trash2 className="h-3.5 w-3.5" />
                 </button>
-
-                <div className="flex flex-col gap-1.5 w-full mt-2">
-                  <button
-                    type="button"
-                    onClick={() => onApplyThumbnail?.(asset.url)}
-                    className="w-full rounded bg-[#5865F2]/90 hover:bg-[#5865F2] px-2 py-1.5 text-[10px] font-bold text-white transition"
-                  >
-                    Set Thumb
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onApplyImage?.(asset.url)}
-                    className="w-full rounded bg-[#5865F2]/90 hover:bg-[#5865F2] px-2 py-1.5 text-[10px] font-bold text-white transition"
-                  >
-                    Set Body
-                  </button>
-                  {onAddMultiImage && (
-                    <button
-                      type="button"
-                      onClick={() => onAddMultiImage(asset.url)}
-                      className="w-full rounded bg-[#5865F2]/90 hover:bg-[#5865F2] px-2 py-1.5 text-[10px] font-bold text-white transition"
-                    >
-                      + Outside Embed
-                    </button>
-                  )}
-                </div>
+                <button type="button" onClick={() => onApplyThumbnail?.(asset.url)} className={actBtn}>Use as thumbnail</button>
+                <button type="button" onClick={() => onApplyImage?.(asset.url)} className={actBtn}>Use as banner</button>
+                {onAddMultiImage && <button type="button" onClick={() => onAddMultiImage(asset.url)} className={actBtn}>Add to gallery</button>}
               </div>
             </div>
           ))}

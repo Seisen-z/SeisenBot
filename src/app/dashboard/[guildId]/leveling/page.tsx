@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, SettingCard, SaveBar, SwitchRow } from "@/components/ui/kit";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ChannelSelect, ChannelMultiSelect, RoleSelect } from "@/components/ui/discord-selects";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { TrendingUpIcon, RefreshCcwIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { TrendingUpIcon, RefreshCcwIcon, PlusIcon, TrashIcon, LayersIcon, BellIcon, TrophyIcon, TimerIcon } from "lucide-react";
 
 type LevelingTier = {
   id: string;
@@ -167,183 +167,121 @@ export default function LevelingPage({ params }: { params: Promise<{ guildId: st
     setConfig((prev) => ({ ...prev, tiers: prev.tiers.filter((t) => t.id !== id) }));
   };
 
+  const maxMsgs = Math.max(1, ...leaderboard.map((r) => r.message_count));
+  const sortedTiers = [...config.tiers].sort((x, y) => x.threshold - y.threshold);
+
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-28">
+      <StatusBanner
         icon={TrendingUpIcon}
+        active={config.enabled}
         title="Leveling"
-        subtitle="Members earn message-count based tiers as they chat. Each tier grants a role once its message threshold is reached. Messages sent in excluded channels never count."
-        stats={[
-          { label: "Tiers Configured", value: config.tiers.length },
-          { label: "Excluded Channels", value: config.excluded_channel_ids.length },
-          { label: "Tracked Members", value: leaderboard.length },
-        ]}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
+        description="Members climb message-based tiers as they chat. Each tier grants a role."
+        onToggle={(v) => setConfig((prev) => ({ ...prev, enabled: v }))}
+      >
+        <Readout label="Tiers" value={config.tiers.length} />
+        <Readout label="Cooldown" value={`${config.cooldown_seconds}s`} />
+        <Readout label="Excluded channels" value={config.excluded_channel_ids.length} />
+        <Readout label="Level-up posts" value={config.announce_level_up ? "On" : "Silent"} />
+      </StatusBanner>
+
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-7">
+          <SettingCard
+            icon={LayersIcon}
+            title="Tier ladder"
+            description="Reach the message count, earn the role. Lowest tier first."
+            aside={<Button size="sm" variant="outline" className="rounded-full" onClick={addTier}><PlusIcon className="mr-1.5 h-3.5 w-3.5" />Add tier</Button>}
+          >
+            {sortedTiers.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-white/10 py-10 text-center text-sm text-muted-foreground">
+                No tiers yet. Add one, e.g. 200 messages to &quot;Active Member&quot;.
+              </div>
+            ) : (
+              <ol className="relative space-y-3 before:absolute before:bottom-6 before:left-[19px] before:top-6 before:w-px before:bg-white/[0.08]">
+                {sortedTiers.map((tier, i) => (
+                  <li key={tier.id} className="relative flex gap-4">
+                    <span className="relative z-10 mt-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-sm font-semibold text-white ring-4 ring-card">{i + 1}</span>
+                    <div className="grid flex-1 gap-3 rounded-xl bg-white/[0.04] p-3 sm:grid-cols-[1fr_120px_1fr_auto] sm:items-end">
+                      <label className="space-y-1"><span className="text-xs text-muted-foreground">Name</span>
+                        <Input value={tier.name} onChange={(e) => updateTier(tier.id, { name: e.target.value })} /></label>
+                      <label className="space-y-1"><span className="text-xs text-muted-foreground">Messages</span>
+                        <Input type="number" min={1} value={tier.threshold} onChange={(e) => updateTier(tier.id, { threshold: Number(e.target.value || 1) })} /></label>
+                      <label className="space-y-1"><span className="text-xs text-muted-foreground">Role granted</span>
+                        <RoleSelect guildId={guildId} value={tier.role_id} onChange={(id) => updateTier(tier.id, { role_id: id })} /></label>
+                      <button type="button" onClick={() => removeTier(tier.id)} className="flex h-10 w-10 items-center justify-center rounded-full text-rose-400 transition hover:bg-rose-500/10" aria-label="Remove tier">
+                        <TrashIcon className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
             )}
-            <Button
-              variant="outline"
-              onClick={() => {
-                loadConfig(false);
-                loadLeaderboard(false);
-              }}
-            >
-              <RefreshCcwIcon className="mr-2 h-4 w-4" />
-              Refresh
-            </Button>
-            <Button variant="discord" onClick={saveConfig} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
-            </Button>
-          </div>
-        }
-      />
+          </SettingCard>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <label className="space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Enabled</span>
-          <select
-            value={config.enabled ? "1" : "0"}
-            onChange={(e) => setConfig((prev) => ({ ...prev, enabled: e.target.value === "1" }))}
-            className="h-10 w-full rounded-md border border-[#1E1F22] bg-[#1f2023] px-3 text-sm outline-none transition focus:border-white/30 text-discord-text"
-          >
-            <option value="1">Enabled</option>
-            <option value="0">Disabled</option>
-          </select>
-        </label>
-
-        <label className="space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Message Cooldown (Seconds)</span>
-          <Input
-            type="number"
-            min={0}
-            value={config.cooldown_seconds}
-            onChange={(e) => setConfig((prev) => ({ ...prev, cooldown_seconds: Number(e.target.value || 0) }))}
-          />
-        </label>
-
-        <label className="space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Announce Level Ups</span>
-          <select
-            value={config.announce_level_up ? "1" : "0"}
-            onChange={(e) => setConfig((prev) => ({ ...prev, announce_level_up: e.target.value === "1" }))}
-            className="h-10 w-full rounded-md border border-[#1E1F22] bg-[#1f2023] px-3 text-sm outline-none transition focus:border-white/30 text-discord-text"
-          >
-            <option value="1">Announce</option>
-            <option value="0">Silent</option>
-          </select>
-        </label>
-
-        <label className="space-y-2 md:col-span-2 xl:col-span-1">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">
-            Announcement Channel <span className="normal-case text-[10px] text-discord-text-muted">(blank = same channel they leveled up in)</span>
-          </span>
-          <ChannelSelect
-            guildId={guildId}
-            value={config.announce_channel_id || ""}
-            onChange={(val) => setConfig((prev) => ({ ...prev, announce_channel_id: val || null }))}
-            placeholder="Same channel as message..."
-          />
-        </label>
-
-        <label className="space-y-2 md:col-span-2 xl:col-span-3">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Excluded Channels</span>
-          <ChannelMultiSelect
-            guildId={guildId}
-            value={config.excluded_channel_ids}
-            onChange={(ids) => setConfig((prev) => ({ ...prev, excluded_channel_ids: ids }))}
-            placeholder="No excluded channels — messages everywhere count"
-          />
-        </label>
-
-        <label className="space-y-2 md:col-span-2 xl:col-span-3">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">
-            Level Up Message <span className="normal-case text-[10px] text-discord-text-muted">({"{mention}"}, {"{tier_name}"}, {"{messages}"}, {"{role_mention}"})</span>
-          </span>
-          <Textarea
-            value={config.level_up_message}
-            onChange={(e) => setConfig((prev) => ({ ...prev, level_up_message: e.target.value }))}
-            rows={2}
-          />
-        </label>
-      </div>
-
-      <div className="rounded-xl border border-white/10 bg-[#202225]/80 p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-white">Tiers</h3>
-          <Button variant="outline" className="h-8 px-3 text-xs" onClick={addTier}>
-            <PlusIcon className="mr-1.5 h-3.5 w-3.5" />
-            Add Tier
-          </Button>
+          <SettingCard icon={BellIcon} title="Level-up message" description="Variables: {mention} {tier_name} {messages} {role_mention}">
+            <div className="space-y-4">
+              <SwitchRow title="Announce level ups" description="Post a message when someone reaches a new tier" checked={config.announce_level_up} onChange={(v) => setConfig((prev) => ({ ...prev, announce_level_up: v }))} />
+              {config.announce_level_up && (
+                <>
+                  <Textarea value={config.level_up_message} onChange={(e) => setConfig((prev) => ({ ...prev, level_up_message: e.target.value }))} rows={3} />
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white">Channel <span className="font-normal text-muted-foreground">(blank = where they leveled up)</span></label>
+                    <ChannelSelect guildId={guildId} value={config.announce_channel_id || ""} onChange={(val) => setConfig((prev) => ({ ...prev, announce_channel_id: val || null }))} placeholder="Same channel as message..." />
+                  </div>
+                </>
+              )}
+            </div>
+          </SettingCard>
         </div>
-        {config.tiers.length === 0 ? (
-          <p className="mt-3 text-sm text-discord-text-muted">
-            No tiers yet. Add one to start promoting members, e.g. 200 messages → &quot;Active Member&quot;.
-          </p>
-        ) : (
-          <div className="mt-3 space-y-3">
-            {config.tiers.map((tier) => (
-              <div
-                key={tier.id}
-                className="grid gap-2 rounded-lg border border-white/10 bg-white/5 p-3 sm:grid-cols-[1fr_140px_1fr_auto] sm:items-end"
-              >
-                <label className="space-y-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-discord-text-muted">Name</span>
-                  <Input
-                    value={tier.name}
-                    onChange={(e) => updateTier(tier.id, { name: e.target.value })}
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-discord-text-muted">Messages</span>
-                  <Input
-                    type="number"
-                    min={1}
-                    value={tier.threshold}
-                    onChange={(e) => updateTier(tier.id, { threshold: Number(e.target.value || 1) })}
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-discord-text-muted">Role Granted</span>
-                  <RoleSelect
-                    guildId={guildId}
-                    value={tier.role_id}
-                    onChange={(id) => updateTier(tier.id, { role_id: id })}
-                  />
-                </label>
-                <Button
-                  variant="outline"
-                  className="h-10 px-3 text-red-400 hover:text-red-300"
-                  onClick={() => removeTier(tier.id)}
-                >
-                  <TrashIcon className="h-4 w-4" />
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
 
-      <div className="rounded-xl border border-white/10 bg-[#202225]/80 p-4">
-        <h3 className="text-sm font-semibold text-white">Top Members</h3>
-        {loading ? (
-          <p className="mt-2 text-sm text-discord-text-muted">Loading leaderboard...</p>
-        ) : leaderboard.length === 0 ? (
-          <p className="mt-2 text-sm text-discord-text-muted">No leveling stats yet.</p>
-        ) : (
-          <div className="mt-3 space-y-2">
-            {leaderboard.map((row, index) => (
-              <div key={`${row.user_id}-${index}`} className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-discord-text">
-                #{index + 1} • {row.user_name || row.user_id} • msgs: {row.message_count}
-                {row.current_tier ? <> • tier: {row.current_tier}</> : null}
+        <div className="space-y-6 xl:col-span-5">
+          <SettingCard
+            icon={TrophyIcon}
+            title="Top members"
+            description="Live, refreshes every 20 seconds."
+            aside={<button type="button" onClick={() => { loadConfig(false); loadLeaderboard(false); }} className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-white/10 hover:text-white" aria-label="Refresh"><RefreshCcwIcon className="h-4 w-4" /></button>}
+          >
+            {loading ? (
+              <p className="text-sm text-muted-foreground">Loading leaderboard...</p>
+            ) : leaderboard.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">No leveling stats yet.</p>
+            ) : (
+              <ul className="space-y-3">
+                {leaderboard.map((row, index) => (
+                  <li key={`${row.user_id}-${index}`}>
+                    <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${index === 0 ? "bg-amber-400/20 text-amber-300" : "bg-white/[0.07] text-muted-foreground"}`}>{index + 1}</span>
+                        <span className="truncate font-medium text-white">{row.user_name || row.user_id}</span>
+                        {row.current_tier && <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] text-slate-300">{row.current_tier}</span>}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-muted-foreground">{row.message_count.toLocaleString()}</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                      <div className="h-full rounded-full bg-white/60" style={{ width: `${(row.message_count / maxMsgs) * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SettingCard>
+
+          <SettingCard icon={TimerIcon} title="Counting rules" description="What counts as a message.">
+            <div className="space-y-4">
+              <div>
+                <label className="mb-2 block text-sm font-medium text-white">Cooldown (seconds)</label>
+                <Input type="number" min={0} value={config.cooldown_seconds} onChange={(e) => setConfig((prev) => ({ ...prev, cooldown_seconds: Number(e.target.value || 0) }))} />
               </div>
-            ))}
-          </div>
-        )}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-white">Excluded channels</label>
+                <ChannelMultiSelect guildId={guildId} value={config.excluded_channel_ids} onChange={(ids) => setConfig((prev) => ({ ...prev, excluded_channel_ids: ids }))} placeholder="Messages everywhere count" />
+              </div>
+            </div>
+          </SettingCard>
+        </div>
       </div>
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={saveConfig} />
     </div>
   );
 }

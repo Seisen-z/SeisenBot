@@ -27,6 +27,7 @@ export function useDebouncedAutoSave<T>({
   const onSaveRef = useRef(onSave);
   const onErrorRef = useRef(onError);
   const latestValueRef = useRef(value);
+  const committedValueRef = useRef(value);
 
   latestValueRef.current = value;
 
@@ -49,9 +50,14 @@ export function useDebouncedAutoSave<T>({
 
   const triggerSaveNow = async () => {
     setIsSaving(true);
+    const snapshot = latestValueRef.current;
+    const saveContext = contextRef.current;
     try {
-      await onSaveRef.current(latestValueRef.current);
-      setLastSaved(new Date());
+      await onSaveRef.current(snapshot);
+      if (contextRef.current === saveContext) {
+        committedValueRef.current = snapshot;
+        setLastSaved(new Date());
+      }
     } catch (error) {
       if (onErrorRef.current) onErrorRef.current(error);
       throw error;
@@ -65,15 +71,20 @@ export function useDebouncedAutoSave<T>({
 
     if (isFirstRunRef.current) {
       isFirstRunRef.current = false;
+      committedValueRef.current = value;
       return;
     }
 
     setIsSaving(true);
 
+    const saveContext = contextRef.current;
     const timeoutId = window.setTimeout(async () => {
       try {
         await onSaveRef.current(value);
-        setLastSaved(new Date());
+        if (contextRef.current === saveContext) {
+          committedValueRef.current = value;
+          setLastSaved(new Date());
+        }
       } catch (error) {
         if (onErrorRef.current) onErrorRef.current(error);
       } finally {
@@ -82,13 +93,14 @@ export function useDebouncedAutoSave<T>({
     }, delay);
 
     return () => window.clearTimeout(timeoutId);
-  }, [value, enabled, delay]);
+  }, [value, enabled, delay, contextKey]);
 
   // Flush pending changes before page unload
   useEffect(() => {
     const handleBeforeUnload = () => {
-      if (enabled && !isFirstRunRef.current) {
-        onSaveRef.current(latestValueRef.current);
+      if (enabled && !isFirstRunRef.current && latestValueRef.current !== committedValueRef.current) {
+        void Promise.resolve().then(() => onSaveRef.current(latestValueRef.current))
+          .catch((error) => onErrorRef.current?.(error));
       }
     };
     window.addEventListener("beforeunload", handleBeforeUnload);

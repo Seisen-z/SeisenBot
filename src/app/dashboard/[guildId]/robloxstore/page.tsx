@@ -7,7 +7,9 @@ import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleSelect } from "@/components/ui/discord-selects";
 import { DiscordMessagePreview } from "@/components/ui/discord-message";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { Trash2Icon, PlusIcon, StoreIcon } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { StatusBanner, Readout, SettingCard, SaveBar } from "@/components/ui/kit";
+import { Trash2Icon, PlusIcon, StoreIcon, HashIcon, EyeIcon } from "lucide-react";
 
 interface StoreMonitor {
   name?: string;
@@ -280,235 +282,96 @@ export default function RobloxStoreMonitorsPage({ params }: { params: Promise<{ 
   const statusDotClass = healthLoading
     ? "bg-slate-400"
     : monitorHealth?.loop_healthy
-      ? "bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.75)]"
+      ? "bg-emerald-400"
       : monitorHealth?.last_error
-        ? "bg-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.75)]"
-        : "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]";
+        ? "bg-rose-400"
+        : "bg-amber-400";
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-white">Roblox Store Monitors</h1>
-        <div className="flex items-center gap-3">
-          {lastSaved && !saving && (
-            <span className="text-xs text-green-400">
-              Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-            </span>
-          )}
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? "Saving..." : "Save Monitors"}
-          </Button>
-        </div>
+    <div className="flex flex-col gap-6 pb-28">
+      <StatusBanner
+        icon={StoreIcon}
+        active={statusDotClass.includes("emerald") || statusDotClass.includes("green")}
+        title="Roblox store monitors"
+        description="Checks each group's store every 5 minutes and posts every new item."
+        statusLabels={[statusLabel, statusLabel]}
+      >
+        <Readout label="Monitors" value={monitorHealth?.monitor_count ?? monitors.length} />
+        <Readout label="Last poll" value={<span className="text-base">{formatDateTime(monitorHealth?.last_poll_finished)}</span>} />
+        <Readout label="Poll age" value={formatAge(monitorHealth?.age_seconds)} />
+        <Readout label="Posted last loop" value={monitorHealth?.last_notifications ?? 0} />
+      </StatusBanner>
+      {monitorHealth?.last_error && <p className="-mt-3 text-xs text-rose-300">Last loop error: {monitorHealth.last_error}</p>}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {monitors.map((m, idx) => {
+          const info = m.group_id ? groupInfos[m.group_id] : null;
+          const displayName = m.name || info?.name || m.group_name || (m.group_id ? `Group ${m.group_id}` : "Empty monitor");
+          const on = activeIdx === idx;
+          return (
+            <button key={idx} type="button" onClick={() => setActiveIdx(idx)} className={`inline-flex items-center gap-2 rounded-full py-1.5 pl-2 pr-4 text-sm transition ${on ? "bg-white text-neutral-900" : "bg-white/[0.07] text-slate-300 hover:bg-white/[0.12]"}`}>
+              {info?.thumbnail_url ? <img src={info.thumbnail_url} alt="" className="h-6 w-6 rounded-full object-cover" /> : <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/10"><StoreIcon className="h-3.5 w-3.5" /></span>}
+              <span className="max-w-[180px] truncate">{displayName}</span>
+            </button>
+          );
+        })}
+        <button type="button" onClick={addMonitor} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-white/20 px-4 text-sm text-muted-foreground hover:text-white"><PlusIcon className="h-3.5 w-3.5" /> Add monitor</button>
       </div>
 
-      <div className="rounded-xl border border-[#1E1F22] bg-[#202225]/80 p-4">
-        <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
-          <div className="flex items-center gap-2">
-            <span className={`h-2.5 w-2.5 rounded-full ${statusDotClass}`} />
-            <span className="font-semibold text-white">Monitor Loop: {statusLabel}</span>
-          </div>
-          <span className="text-discord-text-muted">Last Poll: {formatDateTime(monitorHealth?.last_poll_finished)}</span>
-          <span className="text-discord-text-muted">Age: {formatAge(monitorHealth?.age_seconds)}</span>
-          <span className="text-discord-text-muted">Duration: {monitorHealth?.last_poll_seconds ?? "N/A"}s</span>
-          <span className="text-discord-text-muted">Items Posted: {monitorHealth?.last_notifications ?? 0}</span>
-          <span className="text-discord-text-muted">Monitors: {monitorHealth?.monitor_count ?? monitors.length}</span>
-        </div>
-        {monitorHealth?.last_error && (
-          <p className="mt-2 text-xs text-rose-300">Last Loop Error: {monitorHealth.last_error}</p>
-        )}
-      </div>
+      {activeMonitor ? (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          <div className="space-y-6 xl:col-span-7">
+            <SettingCard icon={StoreIcon} title="Group" description="The Roblox group whose store is watched.">
+              <div className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-white">Nickname <span className="font-normal text-muted-foreground">(optional)</span></label>
+                  <Input value={activeMonitor.name || ""} onChange={(e) => updateMonitor("name", e.target.value)} placeholder="e.g. Main Group Store" />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-white">Group ID</label>
+                  <Input value={activeMonitor.group_id || ""} onChange={(e) => updateMonitor("group_id", e.target.value.replace(/[^0-9]/g, ""))} onBlur={() => { if (activeMonitor.group_id) fetchGroupInfo(activeMonitor.group_id); }} placeholder="e.g. 3959677" />
+                  <p className="mt-1.5 text-xs text-muted-foreground">The number in the group URL: roblox.com/groups/<span className="text-white">3959677</span>/name. Click away to load it.</p>
+                </div>
+                {activeGroupInfo && (
+                  <div className="flex items-center gap-3 rounded-xl bg-white/[0.045] p-3">
+                    {activeGroupInfo.thumbnail_url && <img src={activeGroupInfo.thumbnail_url} alt="" className="h-11 w-11 rounded-lg object-cover" />}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-white">{activeGroupInfo.name}</p>
+                      <p className="text-xs text-muted-foreground">{activeGroupInfo.member_count.toLocaleString()} members{liveItem ? ` · newest: ${liveItem.name}` : " · no store items found"}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </SettingCard>
 
-      <div className="flex gap-6 h-[calc(100vh-220px)] min-h-[500px]">
-        {/* Sidebar */}
-        <div className="w-64 shrink-0 flex flex-col gap-2 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-3 overflow-y-auto">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <span className="text-xs font-bold text-discord-text-muted uppercase tracking-wider">Monitors</span>
-            <button
-              onClick={addMonitor}
-              className="flex items-center gap-1 text-xs text-discord-text-muted hover:text-white bg-[#1E1F22] hover:bg-discord-blurple rounded-md px-2 py-1 transition"
-            >
-              <PlusIcon className="w-3 h-3" /> Add
+            <SettingCard icon={HashIcon} title="Notifications" description="Where new items are announced.">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-white">Channel</label>
+                  <ChannelSelect guildId={guildId} value={activeMonitor.channel_id || ""} onChange={(id) => updateMonitor("channel_id", id)} placeholder="Post new items in..." />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-white">Ping role</label>
+                  <RoleSelect guildId={guildId} value={activeMonitor.role_id || ""} onChange={(id) => updateMonitor("role_id", id)} placeholder="No role ping..." />
+                </div>
+              </div>
+              <p className="mt-4 text-xs text-muted-foreground">Tracked items: {activeMonitor.seen_count ?? 0} · Last checked: {formatDateTime(activeMonitor.last_checked)}. Items already in the store when the monitor was created are never announced.</p>
+            </SettingCard>
+
+            <button type="button" onClick={() => { const newM = monitors.filter((_, i) => i !== activeIdx); setMonitors(newM); setActiveIdx(newM.length > 0 ? 0 : -1); }} className="inline-flex items-center gap-2 text-sm text-rose-400 hover:text-rose-300">
+              <Trash2Icon className="h-4 w-4" /> Delete this monitor
             </button>
           </div>
 
-          {monitors.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-8 text-center opacity-60">
-              <StoreIcon className="w-8 h-8 mb-2 text-discord-text-muted" />
-              <p className="text-xs text-discord-text-muted">No monitors setup.<br/>Click Add to begin.</p>
-            </div>
-          )}
-
-          {monitors.map((m, idx) => {
-            const hasId = !!m.group_id;
-            const info = hasId ? groupInfos[m.group_id] : null;
-            const displayName = m.name || info?.name || m.group_name || (hasId ? `Group: ${m.group_id}` : "Empty Monitor");
-
-            return (
-              <button
-                key={idx}
-                onClick={() => setActiveIdx(idx)}
-                className={`flex items-center gap-2 text-left text-sm px-3 py-2 rounded-md transition-colors truncate ${
-                  activeIdx === idx
-                    ? 'bg-discord-blurple text-white font-medium shadow-sm'
-                    : 'text-discord-text hover:bg-[#383A40]'
-                }`}
-              >
-                {info?.thumbnail_url ? (
-                  <img src={info.thumbnail_url} alt="" className="w-5 h-5 rounded-sm object-cover shrink-0" />
-                ) : (
-                  <StoreIcon className={`w-5 h-5 shrink-0 ${activeIdx === idx ? 'text-white/80' : 'text-discord-text-muted/60'}`} />
-                )}
-                <span className="truncate flex-1">{displayName}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Editor Panel */}
-        <div className="flex-1 flex flex-col">
-          <div className="flex-1 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6 relative overflow-y-auto">
-            {activeMonitor ? (
-              <div className="flex flex-col gap-6 h-full">
-                <div className="flex justify-between items-start border-b border-[#1E1F22] pb-4">
-                  <div>
-                    <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                      {activeMonitor.name || activeGroupInfo?.name || "Monitor"}
-                    </h2>
-                    <p className="text-sm text-discord-text-muted mt-1">
-                      Bot checks every 5 minutes and posts each new item uploaded to the group&apos;s store.
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="discord"
-                      onClick={handleForceCheck}
-                      disabled={forcing || !activeMonitor.group_id || !activeMonitor.channel_id}
-                      size="sm"
-                    >
-                      {forcing ? "Posting..." : "🚀 Post Newest Item"}
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Tabs */}
-                <div className="flex gap-2 border-b border-[#1E1F22] pb-4 mb-2">
-                  <button
-                    onClick={() => setMode("edit")}
-                    className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                      mode === "edit"
-                        ? "bg-[#383A40] text-white"
-                        : "text-discord-text-muted hover:bg-[#383A40] hover:text-white"
-                    }`}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => setMode("preview")}
-                    className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                      mode === "preview"
-                        ? "bg-[#383A40] text-white"
-                        : "text-discord-text-muted hover:bg-[#383A40] hover:text-white"
-                    }`}
-                  >
-                    Preview
-                  </button>
-                </div>
-
-                {/* Tab Content */}
-                <div className="flex-1 overflow-y-auto">
-                  {mode === "edit" ? (
-                    <div className="flex flex-col gap-4 max-w-2xl">
-                      <div>
-                        <label className="mb-2 block text-sm font-semibold text-discord-text-muted">Monitor Custom Name (Optional)</label>
-                        <input
-                          type="text"
-                          className="flex h-10 w-full rounded-md border border-discord-darkest bg-discord-darkest px-3 text-sm text-discord-text focus:outline-none focus:ring-2 focus:ring-discord-blurple"
-                          value={activeMonitor.name || ""}
-                          onChange={(e) => updateMonitor("name", e.target.value)}
-                          placeholder="e.g. Main Group Store"
-                        />
-                        <p className="text-xs text-discord-text-muted/60 mt-1.5 ml-1">
-                          Give this monitor a nickname to help you identify it in the sidebar.
-                        </p>
-                      </div>
-
-                      <div className="pt-4 border-t border-[#1E1F22]">
-                        <label className="mb-2 block text-sm font-semibold text-discord-text-muted">Group ID (numbers only)</label>
-                        <input
-                          type="text"
-                          className="flex h-10 w-full rounded-md border border-discord-darkest bg-discord-darkest px-3 text-sm text-discord-text focus:outline-none focus:ring-2 focus:ring-discord-blurple"
-                          value={activeMonitor.group_id || ""}
-                          onChange={(e) => updateMonitor("group_id", e.target.value.replace(/[^0-9]/g, ''))}
-                          onBlur={() => {
-                            if (activeMonitor.group_id) fetchGroupInfo(activeMonitor.group_id);
-                          }}
-                          placeholder="e.g. 3959677"
-                        />
-                        <p className="text-xs text-discord-text-muted/60 mt-1.5 ml-1">
-                          The number in your group&apos;s URL: roblox.com/groups/<span className="text-white">3959677</span>/name. Unfocus to load group data.
-                        </p>
-                      </div>
-
-                      {activeGroupInfo && (
-                        <div className="flex items-center gap-3 rounded-lg border border-[#1E1F22] bg-[#202225]/70 p-3">
-                          {activeGroupInfo.thumbnail_url && (
-                            <img src={activeGroupInfo.thumbnail_url} alt="" className="w-10 h-10 rounded-md object-cover" />
-                          )}
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-white truncate">{activeGroupInfo.name}</p>
-                            <p className="text-xs text-discord-text-muted">
-                              {activeGroupInfo.member_count.toLocaleString()} members
-                              {liveItem ? ` · newest item: ${liveItem.name}` : " · no store items found"}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="pt-4 border-t border-[#1E1F22]">
-                        <label className="mb-2 block text-sm font-semibold text-discord-text-muted">Notification Channel</label>
-                        <ChannelSelect
-                          guildId={guildId}
-                          value={activeMonitor.channel_id || ""}
-                          onChange={(id) => updateMonitor("channel_id", id)}
-                          placeholder="Post new items in..."
-                        />
-                      </div>
-
-                      <div className="pt-4 border-t border-[#1E1F22]">
-                        <label className="mb-2 block text-sm font-semibold text-discord-text-muted">Ping Role</label>
-                        <RoleSelect
-                          guildId={guildId}
-                          value={activeMonitor.role_id || ""}
-                          onChange={(id) => updateMonitor("role_id", id)}
-                          placeholder="No role ping..."
-                        />
-                      </div>
-
-                      <div className="pt-4 border-t border-[#1E1F22] text-xs text-discord-text-muted">
-                        Tracked items: {activeMonitor.seen_count ?? 0} · Last checked: {formatDateTime(activeMonitor.last_checked)}
-                        <p className="mt-1.5 text-discord-text-muted/60">
-                          Items already in the store when the monitor was created are never announced — only new uploads are.
-                        </p>
-                      </div>
-
-                      <div className="mt-6 pt-4 border-t border-[#1E1F22]">
-                        <Button
-                          variant="ghost"
-                          className="text-red-400 hover:bg-red-500/10 hover:text-red-300 w-full justify-start"
-                          onClick={() => {
-                            const newM = monitors.filter((_, i) => i !== activeIdx);
-                            setMonitors(newM);
-                            setActiveIdx(newM.length > 0 ? 0 : -1);
-                          }}
-                        >
-                          <Trash2Icon className="w-4 h-4 mr-2" /> Delete Monitor
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-2 max-w-md mx-auto">
-                      <div className="bg-[#313338] rounded-xl border border-[#1E1F22] p-4 shadow-inner flex flex-col justify-center min-h-[250px]">
-                        <DiscordMessagePreview
+          <div className="xl:sticky xl:top-20 xl:col-span-5">
+            <SettingCard
+              icon={EyeIcon}
+              title="Preview"
+              description={previewIsSample ? "Sample item. Enter a Group ID to use its newest item." : "This group's newest existing item."}
+              aside={<Button size="sm" className="rounded-full" onClick={handleForceCheck} disabled={forcing || !activeMonitor.group_id || !activeMonitor.channel_id}>{forcing ? "Posting..." : "Post newest item"}</Button>}
+            >
+              <div className="rounded-xl bg-[#313338] p-4">
+                <DiscordMessagePreview
                           botUser={{
                             username: "Seisen Bot",
                             // The component's default avatar path (/bot-avatar.png)
@@ -541,28 +404,19 @@ export default function RobloxStoreMonitorsPage({ params }: { params: Promise<{ 
                             ],
                           }}
                         />
-                      </div>
-                      <p className="text-center text-xs text-discord-text-muted/60">
-                        {previewIsSample
-                          ? "Sample item — enter a Group ID to preview with that group's newest item."
-                          : "Showing this group's newest existing item. Real posts use whatever is uploaded next."}
-                      </p>
-                    </div>
-                  )}
-                </div>
               </div>
-            ) : (
-              <div className="text-discord-text-muted flex h-full flex-col items-center justify-center gap-3">
-                <StoreIcon className="w-12 h-12 opacity-20" />
-                <p className="text-sm">Select a monitor or create a new one to begin.</p>
-                <Button variant="outline" size="sm" onClick={addMonitor}>
-                  <PlusIcon className="w-4 h-4 mr-1" /> New Monitor
-                </Button>
-              </div>
-            )}
+            </SettingCard>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-white/10 py-24 text-center">
+          <StoreIcon className="h-10 w-10 text-slate-500" />
+          <p className="text-sm text-muted-foreground">Add a monitor to start watching a group store.</p>
+          <Button className="rounded-full" onClick={addMonitor}><PlusIcon className="mr-2 h-4 w-4" /> New monitor</Button>
+        </div>
+      )}
+
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} />
     </div>
   );
 }

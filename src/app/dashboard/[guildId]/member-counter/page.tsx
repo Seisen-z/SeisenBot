@@ -7,10 +7,10 @@ import { ChannelSelect } from "@/components/ui/discord-selects";
 import { fetchApi } from "@/lib/api";
 import { toDashboardErrorState, type DashboardErrorState } from "@/lib/dashboard-errors";
 import { useToast } from "@/components/ui/toast";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, SettingCard, OptionTiles, SwitchRow, SaveBar } from "@/components/ui/kit";
 import { DashboardErrorBanner } from "@/components/ui/dashboard-error-banner";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { RefreshCcwIcon, UsersIcon } from "lucide-react";
+import { RefreshCcwIcon, UsersIcon, LinkIcon, TypeIcon, EyeIcon, HashIcon, Volume2Icon } from "lucide-react";
 
 type CounterChannelType = "voice" | "text";
 
@@ -216,156 +216,86 @@ export default function MemberCounterPage({ params }: { params: Promise<{ guildI
 
   const previewName = `${config.prefix || "Members: "}${Math.max(0, Number(config.last_count || 0))}`.slice(0, 100);
 
+  const count = Math.max(0, Number(config.last_count || 0));
+
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
-        icon={UsersIcon}
-        title="Realtime Member Counter"
-        subtitle="Create or link a channel that updates automatically with your server member count from both bot and dashboard controls."
-        stats={[
-          { label: "Enabled", value: config.enabled ? "Yes" : "No" },
-          { label: "Channel", value: config.channel_id ? "Linked" : "Missing" },
-          { label: "Counter", value: Math.max(0, Number(config.last_count || 0)) },
-          { label: "Type", value: config.channel_type === "text" ? "Text" : "Voice" },
-        ]}
-        actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            {lastLoadedAt && (
-              <span className="text-xs text-discord-text-muted">
-                Loaded {new Date().getTime() - lastLoadedAt.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button variant="outline" onClick={syncCounterNow} disabled={syncing || !config.channel_id} className="inline-flex items-center gap-2">
-              <RefreshCcwIcon className="h-4 w-4" />
-              {syncing ? "Syncing..." : "Sync Now"}
-            </Button>
-            <Button onClick={createCounterChannel} disabled={creating}>
-              {creating ? "Creating..." : "Create Counter Channel"}
-            </Button>
-            <Button variant="discord" onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Config"}
-            </Button>
-          </div>
-        }
-      />
+    <div className="flex flex-col gap-6 pb-28">
       {loadError && (
-        <DashboardErrorBanner
-          message={loadError.message}
-          onRetry={loadConfig}
-          actionLabel={loadError.needsRelogin ? "Login" : undefined}
-          actionHref={loadError.needsRelogin ? "/login" : undefined}
-        />
+        <DashboardErrorBanner message={loadError.message} onRetry={loadConfig} actionLabel={loadError.needsRelogin ? "Login" : undefined} actionHref={loadError.needsRelogin ? "/login" : undefined} />
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <div className="rounded-xl border border-[#1E1F22] bg-[#1f2024] p-6">
-          <div className="space-y-5">
-            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#1a1b1f]/80 p-3">
+      <StatusBanner
+        icon={UsersIcon}
+        active={config.enabled}
+        title="Member counter"
+        description="A channel whose name always shows your live member count."
+        onToggle={(v) => updateConfig({ enabled: v })}
+      >
+        <Readout label="Members" value={count.toLocaleString()} />
+        <Readout label="Channel" value={config.channel_id ? "Linked" : "Not linked"} />
+        <Readout label="Type" value={config.channel_type === "text" ? "Text" : "Voice"} />
+        <Readout label="Last update" value={<span className="text-base">{formatTimestamp(config.last_updated)}</span>} />
+      </StatusBanner>
+
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-7">
+          <SettingCard icon={LinkIcon} title="Counter channel" description="Link a channel you already have, or let the bot create one.">
+            <div className="space-y-5">
               <div>
-                <p className="text-sm font-semibold text-white">Enable Realtime Counter</p>
-                <p className="text-xs text-discord-text-muted">Updates on joins/leaves and periodic sync loop.</p>
+                <label className="mb-2 block text-sm font-medium text-white">Existing channel</label>
+                <ChannelSelect guildId={guildId} value={config.channel_id || ""} onChange={(id) => updateConfig({ channel_id: id, enabled: true })} types={[0, 2]} placeholder="Select a text or voice channel..." />
               </div>
-              <label className="inline-flex cursor-pointer items-center">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-white/20 bg-[#111114] text-white"
-                  checked={config.enabled}
-                  onChange={(e) => updateConfig({ enabled: e.target.checked })}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Counter Channel (Existing)</label>
-              <ChannelSelect
-                guildId={guildId}
-                value={config.channel_id || ""}
-                onChange={(id) => updateConfig({ channel_id: id, enabled: true })}
-                types={[0, 2]}
-                placeholder="Select a text or voice channel..."
-              />
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Create Channel Type</label>
-                <select
+              <div className="rounded-xl bg-white/[0.04] p-4">
+                <p className="mb-3 text-sm font-medium text-white">Or create a new one</p>
+                <OptionTiles<CounterChannelType>
+                  columns={2}
                   value={config.channel_type}
-                  onChange={(e) => updateConfig({ channel_type: e.target.value === "text" ? "text" : "voice" })}
-                  className="h-10 w-full rounded-md border border-[#1E1F22] bg-[#1a1b1f] px-3 text-sm text-discord-text outline-none transition focus:border-white/30"
-                >
-                  <option value="voice">Voice</option>
-                  <option value="text">Text</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Create Category (Optional)</label>
-                <ChannelSelect
-                  guildId={guildId}
-                  value={config.category_id || ""}
-                  onChange={(id) => updateConfig({ category_id: id })}
-                  types={[4]}
-                  includeCategories
-                  placeholder="No category"
+                  onChange={(v) => updateConfig({ channel_type: v })}
+                  options={[
+                    { value: "voice", label: "Voice", description: "Shows above chat, can't be typed in", icon: Volume2Icon },
+                    { value: "text", label: "Text", description: "A regular channel", icon: HashIcon },
+                  ]}
                 />
+                <div className="mt-4 grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_auto]">
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white">Category <span className="font-normal text-muted-foreground">(optional)</span></label>
+                    <ChannelSelect guildId={guildId} value={config.category_id || ""} onChange={(id) => updateConfig({ category_id: id })} types={[4]} includeCategories placeholder="No category" />
+                  </div>
+                  <Button className="rounded-full" onClick={createCounterChannel} disabled={creating}>{creating ? "Creating..." : "Create channel"}</Button>
+                </div>
               </div>
             </div>
+          </SettingCard>
 
-            <div>
-              <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Name Prefix</label>
-              <Input
-                value={config.prefix}
-                onChange={(e) => updateConfig({ prefix: e.target.value.slice(0, 90) })}
-                placeholder="Members: "
-              />
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#1a1b1f]/80 p-3">
+          <SettingCard icon={TypeIcon} title="Name & rules" description="How the channel name is built.">
+            <div className="space-y-4">
               <div>
-                <p className="text-sm font-semibold text-white">Include Bots</p>
-                <p className="text-xs text-discord-text-muted">When enabled, bot accounts are included in the count.</p>
+                <label className="mb-2 block text-sm font-medium text-white">Name prefix</label>
+                <Input value={config.prefix} onChange={(e) => updateConfig({ prefix: e.target.value.slice(0, 90) })} placeholder="Members: " />
               </div>
-              <label className="inline-flex cursor-pointer items-center">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-white/20 bg-[#111114] text-white"
-                  checked={config.include_bots}
-                  onChange={(e) => updateConfig({ include_bots: e.target.checked })}
-                />
-              </label>
+              <SwitchRow title="Include bots" description="Count bot accounts too" checked={config.include_bots} onChange={(v) => updateConfig({ include_bots: v })} />
             </div>
-          </div>
+          </SettingCard>
         </div>
 
-        <div className="rounded-xl border border-[#1E1F22] bg-[#2f3136] p-4 shadow-inner">
-          <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-discord-text-muted">Live Preview</p>
-          <div className="rounded-xl border border-white/10 bg-[#36393f] p-4">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-[#b5bac1]">Channel Name</p>
-            <p className="mt-2 text-lg font-bold text-[#f2f3f5]">{previewName}</p>
-
-            <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-[#b5bac1]">
-              <div className="rounded-md bg-[#4a4d57] px-2.5 py-2">
-                <p className="text-[10px] uppercase tracking-wide text-[#c8ccd2]">Last Count</p>
-                <p className="mt-1 font-semibold text-[#f2f3f5]">{Math.max(0, Number(config.last_count || 0))}</p>
-              </div>
-              <div className="rounded-md bg-[#4a4d57] px-2.5 py-2">
-                <p className="text-[10px] uppercase tracking-wide text-[#c8ccd2]">Last Update</p>
-                <p className="mt-1 font-semibold text-[#f2f3f5]">{formatTimestamp(config.last_updated)}</p>
+        <div className="xl:sticky xl:top-20 xl:col-span-5">
+          <SettingCard
+            icon={EyeIcon}
+            title="Live preview"
+            description="How it looks in your channel list."
+            aside={<Button variant="outline" size="sm" className="rounded-full" onClick={syncCounterNow} disabled={syncing || !config.channel_id}><RefreshCcwIcon className="mr-1.5 h-3.5 w-3.5" />{syncing ? "Syncing..." : "Sync now"}</Button>}
+          >
+            <div className="rounded-xl bg-[#2b2d31] p-4">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#949ba4]">Info</p>
+              <div className="flex items-center gap-2 rounded-md bg-[#404249] px-2.5 py-1.5 text-[#f2f3f5]">
+                {config.channel_type === "text" ? <HashIcon className="h-4 w-4 text-[#b5bac1]" /> : <Volume2Icon className="h-4 w-4 text-[#b5bac1]" />}
+                <span className="truncate text-[15px] font-medium">{previewName}</span>
               </div>
             </div>
-
-            <div className="mt-4 text-xs text-[#b5bac1]">
-              Status: {config.enabled ? "Enabled" : "Disabled"} • {config.channel_type === "text" ? "Text Channel" : "Voice Channel"}
-            </div>
-          </div>
+          </SettingCard>
         </div>
       </div>
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} />
     </div>
   );
 }

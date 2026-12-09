@@ -85,99 +85,106 @@ interface Role {
   position: number;
 }
 
-// How often the channel/role lists silently refetch in the background so newly
-// created channels/roles on Discord show up without the user reloading the page.
-const GUILD_RESOURCE_REFRESH_MS = 45000;
-
-// Dispatched by the header's manual refresh button — every mounted
-// ChannelSelect/ChannelMultiSelect/RoleMultiSelect refetches immediately
-// instead of waiting out the rest of its background-poll interval.
+// Dispatched by the header's manual refresh button — forces a refetch.
 export const GUILD_RESOURCE_REFRESH_EVENT = "seisen:refresh-guild-resources";
 
-/** Shared fetch + background-refresh for a guild's channel list. Every ChannelSelect
- * / ChannelMultiSelect instance uses this, so "new channel shows up" is handled once,
- * globally, instead of per-page. */
-export function useDiscordChannels(guildId: string) {
-  const [channels, setChannels] = useState<Channel[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+// The server keeps these lists cached (served from the bot's gateway cache), so the
+// browser only needs to ask once per session. Results are shared between every select
+// on every page, persisted in sessionStorage, and revalidated rarely.
+const FRESH_MS = 10 * 60 * 1000;
 
-  useEffect(() => {
-    if (!guildId) return;
-    let cancelled = false;
+type Entry<T> = { data: T[]; ts: number };
+const memory = new Map<string, Entry<unknown>>();
+const inflight = new Map<string, Promise<unknown[]>>();
 
-    const load = (isInitial: boolean) => {
-      if (isInitial) setLoading(true);
-      fetchApi(`/guilds/${guildId}/channels`)
-        .then((data: Channel[]) => {
-          if (cancelled) return;
-          setChannels(data || []);
-          setErrorMsg(null);
-        })
-        .catch((err) => {
-          if (cancelled || !isInitial) return;
-          setErrorMsg(err.message || "Failed to load channels");
-        })
-        .finally(() => {
-          if (cancelled || !isInitial) return;
-          setLoading(false);
-        });
-    };
-
-    load(true);
-    const timer = window.setInterval(() => load(false), GUILD_RESOURCE_REFRESH_MS);
-    const onManualRefresh = () => load(false);
-    window.addEventListener(GUILD_RESOURCE_REFRESH_EVENT, onManualRefresh);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-      window.removeEventListener(GUILD_RESOURCE_REFRESH_EVENT, onManualRefresh);
-    };
-  }, [guildId]);
-
-  return { channels, loading, errorMsg };
+function readCache<T>(key: string): Entry<T> | null {
+  const m = memory.get(key) as Entry<T> | undefined;
+  if (m) return m;
+  try {
+    const raw = window.sessionStorage.getItem("seisen:" + key);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Entry<T>;
+      memory.set(key, parsed);
+      return parsed;
+    }
+  } catch {}
+  return null;
 }
 
-/** Shared fetch + background-refresh for a guild's role list (see useDiscordChannels). */
-function useDiscordRoles(guildId: string) {
-  const [roles, setRoles] = useState<Role[]>([]);
+function fetchShared<T>(key: string, path: string, force: boolean): Promise<T[]> {
+  const cached = readCache<T>(key);
+  if (!force && cached && Date.now() - cached.ts < FRESH_MS) return Promise.resolve(cached.data);
+  const running = inflight.get(key) as Promise<T[]> | undefined;
+  if (running) return running;
+  const p = (fetchApi(path) as Promise<T[]>)
+    .then((data) => {
+      const entry: Entry<T> = { data: data || [], ts: Date.now() };
+      memory.set(key, entry as Entry<unknown>);
+      try {
+        window.sessionStorage.setItem("seisen:" + key, JSON.stringify(entry));
+      } catch {}
+      return entry.data;
+    })
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p as Promise<unknown[]>);
+  return p;
+}
+
+function useSharedList<T>(guildId: string, resource: "channels" | "roles") {
+  const key = `${guildId}:${resource}`;
+  const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!guildId) return;
     let cancelled = false;
+    const cached = readCache<T>(key);
+    if (cached) {
+      setItems(cached.data);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
 
-    const load = (isInitial: boolean) => {
-      if (isInitial) setLoading(true);
-      fetchApi(`/guilds/${guildId}/roles`)
-        .then((data: Role[]) => {
+    const load = (force: boolean) => {
+      fetchShared<T>(key, `/guilds/${guildId}/${resource}`, force)
+        .then((data) => {
           if (cancelled) return;
-          setRoles(data || []);
+          setItems(data);
           setErrorMsg(null);
         })
         .catch((err) => {
-          if (cancelled || !isInitial) return;
-          setErrorMsg(err.message || "Failed to load roles");
+          if (cancelled) return;
+          if (!readCache<T>(key)) setErrorMsg(err.message || `Failed to load ${resource}`);
         })
         .finally(() => {
-          if (cancelled || !isInitial) return;
-          setLoading(false);
+          if (!cancelled) setLoading(false);
         });
     };
 
-    load(true);
-    const timer = window.setInterval(() => load(false), GUILD_RESOURCE_REFRESH_MS);
-    const onManualRefresh = () => load(false);
+    load(false);
+    const onManualRefresh = () => load(true);
     window.addEventListener(GUILD_RESOURCE_REFRESH_EVENT, onManualRefresh);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
       window.removeEventListener(GUILD_RESOURCE_REFRESH_EVENT, onManualRefresh);
     };
-  }, [guildId]);
+  }, [guildId, key, resource]);
 
-  return { roles, loading, errorMsg };
+  return { items, loading, errorMsg };
+}
+
+/** Shared, cached channel list for a guild (one request per session, deduplicated). */
+export function useDiscordChannels(guildId: string) {
+  const { items, loading, errorMsg } = useSharedList<Channel>(guildId, "channels");
+  return { channels: items, loading, errorMsg };
+}
+
+/** Shared, cached role list for a guild. */
+function useDiscordRoles(guildId: string) {
+  const { items, loading, errorMsg } = useSharedList<Role>(guildId, "roles");
+  return { roles: items, loading, errorMsg };
 }
 
 interface ChannelSelectProps {
@@ -240,7 +247,7 @@ export function ChannelSelect({
         type="button"
         onClick={() => !loading && !errorMsg && setIsOpen(!isOpen)}
         disabled={loading || !!errorMsg}
-        className="flex h-10 w-full items-center justify-between rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-discord-text transition-colors hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex h-10 w-full items-center justify-between rounded-lg border border-border bg-[#0f1115] px-3 py-2 text-sm text-foreground transition-colors hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span className="truncate text-left">
           {loading
@@ -259,7 +266,7 @@ export function ChannelSelect({
           <>
             <div className="fixed inset-0" style={{ zIndex: 10000 }} onClick={() => setIsOpen(false)} />
             <div
-              className="flex flex-col overflow-hidden rounded-xl border border-[#1E1F22] bg-[#1f2024] shadow-2xl"
+              className="flex flex-col overflow-hidden rounded-xl border border-border bg-[#14161b]"
               style={{
                 position: "fixed",
                 top: panelStyle.top,
@@ -269,13 +276,13 @@ export function ChannelSelect({
                 zIndex: 10001,
               }}
             >
-              <div className="border-b border-[#1E1F22] p-2">
+              <div className="border-b border-border p-2">
                 <input
                   type="text"
                   placeholder="Search channels..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-md border border-[#2a2b31] bg-[#141417] px-3 py-1.5 text-sm text-white placeholder-[#8b90a0] transition-colors focus:border-white/35 focus:outline-none"
+                  className="w-full rounded-md border border-border bg-[#0f1115] px-3 py-1.5 text-sm text-white placeholder-[#8b90a0] transition-colors focus:border-white/35 focus:outline-none"
                 />
               </div>
 
@@ -352,7 +359,7 @@ export function RoleSelect({
         type="button"
         onClick={() => !loading && !errorMsg && setIsOpen(!isOpen)}
         disabled={loading || !!errorMsg}
-        className="flex h-10 w-full items-center justify-between rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-discord-text transition-colors hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex h-10 w-full items-center justify-between rounded-lg border border-border bg-[#0f1115] px-3 py-2 text-sm text-foreground transition-colors hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span className="truncate text-left">
           {loading
@@ -371,7 +378,7 @@ export function RoleSelect({
           <>
             <div className="fixed inset-0" style={{ zIndex: 10000 }} onClick={() => setIsOpen(false)} />
             <div
-              className="flex flex-col overflow-hidden rounded-xl border border-[#1E1F22] bg-[#1f2024] shadow-2xl"
+              className="flex flex-col overflow-hidden rounded-xl border border-border bg-[#14161b]"
               style={{
                 position: "fixed",
                 top: panelStyle.top,
@@ -381,13 +388,13 @@ export function RoleSelect({
                 zIndex: 10001,
               }}
             >
-              <div className="border-b border-[#1E1F22] p-2">
+              <div className="border-b border-border p-2">
                 <input
                   type="text"
                   placeholder="Search roles..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-md border border-[#2a2b31] bg-[#141417] px-3 py-1.5 text-sm text-white placeholder-[#8b90a0] transition-colors focus:border-white/35 focus:outline-none"
+                  className="w-full rounded-md border border-border bg-[#0f1115] px-3 py-1.5 text-sm text-white placeholder-[#8b90a0] transition-colors focus:border-white/35 focus:outline-none"
                 />
               </div>
 
@@ -459,7 +466,7 @@ export function RoleMultiSelect({ guildId, value, onChange, className }: RoleMul
     color ? `#${color.toString(16).padStart(6, "0")}` : "#99AAB5";
 
   if (loading) {
-    return <div className="text-sm text-discord-text-muted">Loading roles...</div>;
+    return <div className="text-sm text-muted-foreground">Loading roles...</div>;
   }
   
   if (errorMsg) {
@@ -469,7 +476,7 @@ export function RoleMultiSelect({ guildId, value, onChange, className }: RoleMul
   return (
     <div ref={containerRef} className={cn("relative w-full", className)}>
       <div 
-        className="min-h-[40px] w-full cursor-pointer rounded-md border border-discord-darkest bg-discord-darkest px-2 py-1.5 flex items-center justify-between shadow-sm transition-colors hover:border-white/20"
+        className="min-h-[40px] w-full cursor-pointer rounded-md border border-discord-darkest bg-[#0f1115] px-2 py-1.5 flex items-center justify-between transition-colors hover:border-white/20"
         onClick={() => setIsOpen(!isOpen)}
       >
         <div className="flex flex-wrap gap-1.5 flex-1 items-center">
@@ -480,7 +487,7 @@ export function RoleMultiSelect({ guildId, value, onChange, className }: RoleMul
             return (
               <div 
                 key={id} 
-                className="flex items-center gap-1.5 rounded-md bg-[#2B2D31] px-2 py-0.5 text-[11px] font-medium text-white border border-[#1E1F22] shadow-sm hover:bg-[#383A40] transition-colors"
+                className="flex items-center gap-1.5 rounded-md bg-[#15171c] px-2 py-0.5 text-[11px] font-medium text-white border border-border hover:bg-[#383A40] transition-colors"
                 onClick={(e) => { e.stopPropagation(); toggle(id); }}
               >
                 <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: hexColor(role.color) }} />
@@ -498,7 +505,7 @@ export function RoleMultiSelect({ guildId, value, onChange, className }: RoleMul
           <>
             <div className="fixed inset-0" style={{ zIndex: 10000 }} onClick={() => setIsOpen(false)} />
             <div
-              className="mt-2 flex max-h-56 flex-col overflow-hidden rounded-xl border border-[#1E1F22] bg-[#2B2D31] shadow-2xl"
+              className="mt-2 flex max-h-56 flex-col overflow-hidden rounded-xl border border-border bg-[#15171c]"
               style={{
                 position: "fixed",
                 top: panelStyle.top,
@@ -508,13 +515,13 @@ export function RoleMultiSelect({ guildId, value, onChange, className }: RoleMul
                 zIndex: 10001,
               }}
             >
-              <div className="border-b border-[#1E1F22] p-2">
+              <div className="border-b border-border p-2">
                 <input
                   type="text"
                   placeholder="Search roles..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-md border border-[#2a2b31] bg-[#141417] px-3 py-1.5 text-sm text-white placeholder-[#8b90a0] transition-colors focus:border-white/35 focus:outline-none"
+                  className="w-full rounded-md border border-border bg-[#0f1115] px-3 py-1.5 text-sm text-white placeholder-[#8b90a0] transition-colors focus:border-white/35 focus:outline-none"
                 />
               </div>
 
@@ -597,7 +604,7 @@ export function ChannelMultiSelect({
   };
 
   if (loading) {
-    return <div className="text-sm text-discord-text-muted">Loading channels...</div>;
+    return <div className="text-sm text-muted-foreground">Loading channels...</div>;
   }
   
   if (errorMsg) {
@@ -607,7 +614,7 @@ export function ChannelMultiSelect({
   return (
     <div ref={containerRef} className={cn("relative w-full", className)}>
       <div 
-        className="min-h-[40px] w-full cursor-pointer rounded-md border border-discord-darkest bg-discord-darkest px-2 py-1.5 flex flex-wrap items-center justify-between shadow-sm transition-colors hover:border-white/20"
+        className="min-h-[40px] w-full cursor-pointer rounded-md border border-discord-darkest bg-[#0f1115] px-2 py-1.5 flex flex-wrap items-center justify-between transition-colors hover:border-white/20"
         onClick={() => setIsOpen(!isOpen)}
       >
         <div className="flex flex-wrap gap-1.5 flex-1 items-center">
@@ -618,7 +625,7 @@ export function ChannelMultiSelect({
             return (
               <div 
                 key={id} 
-                className="flex items-center gap-1.5 rounded-md bg-[#2B2D31] px-2 py-0.5 text-[12px] font-medium text-white border border-[#1E1F22] shadow-sm hover:bg-[#383A40] transition-colors"
+                className="flex items-center gap-1.5 rounded-md bg-[#15171c] px-2 py-0.5 text-[12px] font-medium text-white border border-border hover:bg-[#383A40] transition-colors"
                 onClick={(e) => { e.stopPropagation(); toggle(id); }}
               >
                 <span className="truncate">{iconFor(channel.type)}{channel.name}</span>
@@ -635,7 +642,7 @@ export function ChannelMultiSelect({
           <>
             <div className="fixed inset-0" style={{ zIndex: 10000 }} onClick={() => setIsOpen(false)} />
             <div
-              className="mt-2 flex max-h-56 flex-col overflow-hidden rounded-xl border border-[#1E1F22] bg-[#2B2D31] shadow-2xl"
+              className="mt-2 flex max-h-56 flex-col overflow-hidden rounded-xl border border-border bg-[#15171c]"
               style={{
                 position: "fixed",
                 top: panelStyle.top,
@@ -645,13 +652,13 @@ export function ChannelMultiSelect({
                 zIndex: 10001,
               }}
             >
-              <div className="border-b border-[#1E1F22] p-2">
+              <div className="border-b border-border p-2">
                 <input
                   type="text"
                   placeholder="Search channels..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-md border border-[#2a2b31] bg-[#141417] px-3 py-1.5 text-sm text-white placeholder-[#8b90a0] transition-colors focus:border-white/35 focus:outline-none"
+                  className="w-full rounded-md border border-border bg-[#0f1115] px-3 py-1.5 text-sm text-white placeholder-[#8b90a0] transition-colors focus:border-white/35 focus:outline-none"
                 />
               </div>
 

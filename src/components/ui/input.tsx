@@ -3,21 +3,17 @@ import { cn } from "@/lib/utils"
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
 
-const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, ...props }, ref) => {
-    return (
-      <input
-        type={type}
-        className={cn(
-            "flex h-10 w-full rounded-lg border border-white/14 bg-[rgba(24,24,27,0.9)] px-3 py-2 text-sm text-discord-text file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-discord-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50",
-          className
-        )}
-        ref={ref}
-        {...props}
-      />
-    )
-  }
-)
+const Input = React.forwardRef<HTMLInputElement, InputProps>(({ className, type, ...props }, ref) => (
+  <input
+    type={type}
+    ref={ref}
+    className={cn(
+      "flex h-10 w-full min-w-0 rounded-lg border border-input bg-white/[0.03] px-3 py-1 text-sm text-white shadow-xs outline-none transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive",
+      className
+    )}
+    {...props}
+  />
+))
 Input.displayName = "Input"
 
 export { Input }

@@ -7,9 +7,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { ChannelSelect } from "@/components/ui/discord-selects";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { PageTitle, StatCard, UnderlineTabs, SettingCard, RangeField, SwitchRow, SaveBar } from "@/components/ui/kit";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { BarChart3Icon, Clock3Icon, PlayIcon, PlusIcon, RefreshCcwIcon, Trash2Icon, VoteIcon } from "lucide-react";
+import { BarChart3Icon, Clock3Icon, PlayIcon, PlusIcon, RefreshCcwIcon, Trash2Icon, VoteIcon, SendIcon, XIcon, ListIcon, SettingsIcon, EyeIcon } from "lucide-react";
 
 interface PollDraft {
   name: string;
@@ -346,282 +346,164 @@ export default function PollsPage({ params }: { params: Promise<{ guildId: strin
     }
   };
 
+  const [tab, setTab] = useState<"compose" | "live">("compose");
+
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-28">
+      <PageTitle
         icon={BarChart3Icon}
         title="Polls"
-        subtitle="Build Discord-native polls with clean visuals, live vote updates, and hidden results until members vote."
-        stats={[
-          { label: "Drafts", value: Object.keys(drafts).length },
-          { label: "Active", value: activePollCount },
-          { label: "Ended", value: endedPollCount },
-          { label: "Ready", value: canPost ? "Yes" : "No" },
-        ]}
+        description="Discord-native polls with live vote updates and results hidden until members vote."
         actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button variant="outline" onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Drafts"}
-            </Button>
-            <Button variant="discord" onClick={postPoll} disabled={posting || !canPost}>
-              {posting ? "Posting..." : "Post Poll"}
-            </Button>
-          </div>
+          <Button className="rounded-full" onClick={postPoll} disabled={posting || !canPost}>
+            <SendIcon className="mr-1.5 h-4 w-4" /> {posting ? "Posting..." : "Post poll"}
+          </Button>
         }
       />
 
-      <div className="flex gap-6 min-h-[620px]">
-        <div className="w-64 shrink-0 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-3">
-          <div className="mb-3 flex items-center justify-between px-1">
-            <span className="text-xs font-bold uppercase tracking-[0.18em] text-discord-text-muted">Drafts</span>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={addDraft}>
-              <PlusIcon className="h-4 w-4" />
-            </Button>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Drafts" value={Object.keys(drafts).length} icon={PlusIcon} />
+        <StatCard label="Active polls" value={activePollCount} icon={VoteIcon} />
+        <StatCard label="Ended" value={endedPollCount} icon={Clock3Icon} />
+        <StatCard label="Draft ready" value={canPost ? "Yes" : "No"} icon={SendIcon} />
+      </div>
+
+      <UnderlineTabs
+        value={tab}
+        onChange={setTab}
+        tabs={[{ value: "compose", label: "Composer", icon: PlusIcon }, { value: "live", label: `Live polls (${activePolls.length})`, icon: VoteIcon }]}
+      />
+
+      {tab === "compose" && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            {Object.keys(drafts).map((key) => {
+              const on = activeDraftKey === key;
+              return (
+                <span key={key} className={`group inline-flex items-center rounded-full pl-4 pr-1.5 text-sm transition ${on ? "bg-white text-neutral-900" : "bg-white/[0.07] text-slate-300 hover:bg-white/[0.12]"}`}>
+                  <button type="button" onClick={() => setActiveDraftKey(key)} className="max-w-[180px] truncate py-1.5 pr-2">{drafts[key].name || key}</button>
+                  <button type="button" onClick={() => removeDraft(key)} aria-label="Delete draft" className={`flex h-6 w-6 items-center justify-center rounded-full opacity-60 hover:opacity-100 ${on ? "hover:bg-black/10" : "hover:bg-white/10"}`}>
+                    <XIcon className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              );
+            })}
+            <button type="button" onClick={addDraft} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-white/20 px-3 text-sm text-muted-foreground hover:text-white">
+              <PlusIcon className="h-3.5 w-3.5" /> New draft
+            </button>
           </div>
 
-          <div className="space-y-1.5">
-            {Object.keys(drafts).map((key) => (
-              <div key={key} className="group flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveDraftKey(key)}
-                  className={`flex-1 truncate rounded-lg px-3 py-2 text-left text-sm transition ${
-                    activeDraftKey === key
-                      ? "bg-discord-blurple text-white"
-                      : "text-discord-text-muted hover:bg-[#383A40] hover:text-white"
-                  }`}
-                >
-                  {drafts[key].name || key}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeDraft(key)}
-                  className="rounded-md p-1 text-red-400 opacity-0 transition hover:bg-red-500/10 group-hover:opacity-100"
-                >
-                  <Trash2Icon className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex-1 rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6">
           {!activeDraft ? (
-            <div className="flex h-full items-center justify-center text-sm text-discord-text-muted">Select a draft.</div>
+            <div className="py-16 text-center text-sm text-muted-foreground">Select a draft.</div>
           ) : (
-            <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-              <div className="space-y-5">
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Draft Name</label>
-                  <Input
-                    value={activeDraft.name}
-                    onChange={(e) => {
-                      const nextName = e.target.value;
-                      updateDraft({ name: nextName });
-                    }}
-                    placeholder="Weekly Balance Poll"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Question</label>
-                  <Textarea
-                    value={activeDraft.question}
-                    onChange={(e) => updateDraft({ question: e.target.value })}
-                    placeholder="What should we focus less on in next week's updates?"
-                    className="min-h-[100px]"
-                  />
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Target Channel</label>
-                    <ChannelSelect
-                      guildId={guildId}
-                      value={activeDraft.channel_id || ""}
-                      onChange={(id) => updateDraft({ channel_id: id })}
-                      placeholder="Select channel..."
-                    />
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+              <div className="space-y-6 xl:col-span-7">
+                <SettingCard icon={VoteIcon} title="Question" description="Keep it short and answerable.">
+                  <div className="space-y-4">
+                    <Input value={activeDraft.name} onChange={(e) => updateDraft({ name: e.target.value })} placeholder="Draft name, e.g. Weekly Balance Poll" />
+                    <Textarea value={activeDraft.question} onChange={(e) => updateDraft({ question: e.target.value })} placeholder="What should we focus less on in next week's updates?" className="min-h-[96px]" />
                   </div>
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Duration (Hours)</label>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={168}
-                      value={activeDraft.duration_hours || 24}
-                      onChange={(e) => updateDraft({ duration_hours: Math.max(1, Math.min(168, Number(e.target.value) || 24)) })}
-                    />
-                  </div>
-                </div>
+                </SettingCard>
 
-                <label className="flex items-center gap-3 rounded-lg border border-white/10 bg-[#1f2a38]/60 px-3 py-2 text-sm text-discord-text">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(activeDraft.multiple)}
-                    onChange={(e) => updateDraft({ multiple: e.target.checked })}
-                    className="h-4 w-4"
-                  />
-                  Allow multiple answers per member
-                </label>
-
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <label className="text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Options</label>
-                    <Button variant="outline" size="sm" onClick={addOption} disabled={(activeDraft.options || []).length >= 10}>
-                      <PlusIcon className="mr-1 h-3.5 w-3.5" /> Add Option
-                    </Button>
-                  </div>
-
+                <SettingCard
+                  icon={ListIcon}
+                  title="Answers"
+                  description={`${cleanedOptions.length} of 10`}
+                  aside={<Button variant="outline" size="sm" className="rounded-full" onClick={addOption} disabled={(activeDraft.options || []).length >= 10}><PlusIcon className="mr-1 h-3.5 w-3.5" /> Add</Button>}
+                >
                   <div className="space-y-2">
                     {(activeDraft.options || []).map((option, index) => (
                       <div key={index} className="flex items-center gap-2">
-                        <Input
-                          value={option}
-                          onChange={(e) => updateOption(index, e.target.value)}
-                          placeholder={`Option ${index + 1}`}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-9 w-9 text-red-400 hover:bg-red-500/10 hover:text-red-300"
-                          onClick={() => removeOption(index)}
-                          disabled={(activeDraft.options || []).length <= 2}
-                        >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-xs font-semibold text-slate-300">{index + 1}</span>
+                        <Input value={option} onChange={(e) => updateOption(index, e.target.value)} placeholder={`Option ${index + 1}`} />
+                        <button type="button" onClick={() => removeOption(index)} disabled={(activeDraft.options || []).length <= 2} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-rose-400 transition hover:bg-rose-500/10 disabled:opacity-30">
                           <Trash2Icon className="h-4 w-4" />
-                        </Button>
+                        </button>
                       </div>
                     ))}
                   </div>
-                </div>
+                </SettingCard>
               </div>
 
-              <div className="rounded-xl border border-[#1E1F22] bg-[#2f3136] p-4 shadow-inner">
-                <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-discord-text-muted">Live Preview</p>
-                <div className="rounded-xl border border-white/10 bg-[#36393f] p-4">
-                  <p className="text-sm font-semibold leading-relaxed text-[#f2f3f5]">
-                    {activeDraft.question?.trim() || "Your poll question will appear here..."}
-                  </p>
+              <div className="space-y-6 xl:sticky xl:top-20 xl:col-span-5">
+                <SettingCard icon={SettingsIcon} title="Delivery" description="Where and for how long.">
+                  <div className="space-y-4">
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-white">Channel</label>
+                      <ChannelSelect guildId={guildId} value={activeDraft.channel_id || ""} onChange={(id) => updateDraft({ channel_id: id })} placeholder="Select channel..." />
+                    </div>
+                    <RangeField label="Duration" value={activeDraft.duration_hours || 24} min={1} max={168} onChange={(v) => updateDraft({ duration_hours: v })} unit="h" />
+                    <SwitchRow title="Multiple answers" description="Members can pick more than one" checked={Boolean(activeDraft.multiple)} onChange={(v) => updateDraft({ multiple: v })} />
+                  </div>
+                </SettingCard>
 
-                  <div className="mt-3 space-y-2">
-                    {cleanedOptions.length > 0 ? (
-                      cleanedOptions.map((option, idx) => (
-                        <div key={idx} className="rounded-md bg-[#4a4d57] px-3 py-2 text-sm text-[#f2f3f5]">
+                <SettingCard icon={EyeIcon} title="Preview" description="As it appears in Discord.">
+                  <div className="rounded-xl bg-[#313338] p-4">
+                    <p className="text-sm font-semibold leading-relaxed text-[#f2f3f5]">{activeDraft.question?.trim() || "Your poll question will appear here..."}</p>
+                    <div className="mt-3 space-y-2">
+                      {(cleanedOptions.length ? cleanedOptions : ["Add options to preview."]).map((option, idx) => (
+                        <div key={idx} className="flex items-center gap-3 rounded-lg bg-[#404249] px-3 py-2 text-sm text-[#f2f3f5]">
+                          <span className={`h-4 w-4 shrink-0 border-2 border-[#80848e] ${activeDraft.multiple ? "rounded" : "rounded-full"}`} />
                           {option}
                         </div>
-                      ))
-                    ) : (
-                      <div className="rounded-md bg-[#4a4d57] px-3 py-2 text-sm text-[#f2f3f5]">Add options to preview.</div>
-                    )}
+                      ))}
+                    </div>
+                    <div className="mt-4 flex items-center justify-between text-xs text-[#b5bac1]">
+                      <span>{activeDraft.multiple ? "Select one or more answers" : "Select one answer"}</span>
+                      <span className="flex items-center gap-1.5"><Clock3Icon className="h-3.5 w-3.5" /> {activeDraft.duration_hours || 24}h</span>
+                    </div>
                   </div>
-
-                  <div className="mt-4 flex items-center justify-between text-xs text-[#b5bac1]">
-                    <span className="flex items-center gap-1.5"><VoteIcon className="h-3.5 w-3.5" /> Live results after vote</span>
-                    <span className="flex items-center gap-1.5"><Clock3Icon className="h-3.5 w-3.5" /> {activeDraft.duration_hours || 24}h</span>
-                  </div>
-                </div>
+                </SettingCard>
               </div>
             </div>
           )}
-        </div>
-      </div>
+        </>
+      )}
 
-      <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-white">Live Poll Indicator</h2>
-            <p className="text-sm text-discord-text-muted">
-              Active polls appear here with a manual end control.
-            </p>
-          </div>
-
-          <Button
-            variant="outline"
-            onClick={() => loadPollStatus(false)}
-            className="inline-flex items-center gap-2"
-          >
-            <RefreshCcwIcon className="h-4 w-4" /> Refresh
-          </Button>
-        </div>
-
-        {activePolls.length === 0 ? (
-          <div className="rounded-lg border border-white/10 bg-[#202225]/70 px-4 py-8 text-center text-sm text-discord-text-muted">
-            No active polls right now. Post one from the editor above.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {activePolls.map((item) => {
-              const label = pollStatusLabel(item);
-              const messageId = item.message_id || "";
-              const channelId = item.channel_id || undefined;
-              const optionCount = Array.isArray(item.options) ? item.options.length : 0;
-
-              return (
-                <div key={messageId || `${item.question}-${item.end_at}`} className="rounded-lg border border-white/10 bg-[#202225]/80 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+      {tab === "live" && (
+        <SettingCard
+          icon={VoteIcon}
+          title="Live polls"
+          description="Active polls, refreshed every 20 seconds."
+          aside={<Button variant="outline" size="sm" className="rounded-full" onClick={() => loadPollStatus(false)}><RefreshCcwIcon className="mr-1.5 h-3.5 w-3.5" /> Refresh</Button>}
+        >
+          {activePolls.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-white/10 py-12 text-center text-sm text-muted-foreground">
+              No active polls right now. Post one from the composer.
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {activePolls.map((item) => {
+                const label = pollStatusLabel(item);
+                const messageId = item.message_id || "";
+                const channelId = item.channel_id || undefined;
+                const optionCount = Array.isArray(item.options) ? item.options.length : 0;
+                return (
+                  <li key={messageId || `${item.question}-${item.end_at}`} className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white/[0.045] p-4">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-sm font-semibold text-white">{item.question || "Untitled Poll"}</p>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] ${
-                            label === "Active"
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : label === "Pending End"
-                                ? "bg-amber-500/20 text-amber-300"
-                                : "bg-slate-500/25 text-slate-300"
-                          }`}
-                        >
-                          {label}
-                        </span>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${label === "Active" ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}`}>{label}</span>
                       </div>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#b5bac1]">
-                        <span className="flex items-center gap-1"><VoteIcon className="h-3.5 w-3.5" /> Options: {optionCount}</span>
-                        <span>{item.multiple ? "Multiple answers enabled" : "Single answer"}</span>
-                        <span className="flex items-center gap-1"><Clock3Icon className="h-3.5 w-3.5" /> Ends: {formatRemaining(item.end_at)}</span>
-                        {messageId && <span>ID: {messageId}</span>}
-                      </div>
-
-                      <div className="mt-1 text-xs text-discord-text-muted">
-                        End time: {formatAbsoluteTime(item.end_at)}
-                        {item.ended_at ? ` • Ended: ${formatAbsoluteTime(item.ended_at)}` : ""}
-                      </div>
+                      <p className="mt-1.5 text-xs text-muted-foreground">
+                        {optionCount} options · {item.multiple ? "multiple answers" : "single answer"} · ends in {formatRemaining(item.end_at)} ({formatAbsoluteTime(item.end_at)})
+                      </p>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {item.jump_url && (
-                        <a
-                          href={item.jump_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-9 items-center rounded-lg border border-white/10 bg-[#122033] px-3 text-xs font-semibold uppercase tracking-[0.12em] text-discord-text transition hover:border-discord-blurple/45 hover:text-white"
-                        >
-                          Open
-                        </a>
-                      )}
-
-                      <Button
-                        variant="outline"
-                        disabled={busyAction === `end:${messageId}` || !messageId}
-                        onClick={() => endPollNow(messageId, channelId)}
-                        className="inline-flex items-center gap-1.5"
-                      >
-                        <PlayIcon className="h-3.5 w-3.5" />
-                        {busyAction === `end:${messageId}` ? "Ending..." : "End Now"}
+                    <div className="flex items-center gap-2">
+                      {item.jump_url && <a href={item.jump_url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-full bg-white/[0.07] px-4 text-xs font-medium text-white transition hover:bg-white/[0.12]">Open</a>}
+                      <Button variant="outline" size="sm" className="rounded-full" disabled={busyAction === `end:${messageId}` || !messageId} onClick={() => endPollNow(messageId, channelId)}>
+                        <PlayIcon className="mr-1.5 h-3.5 w-3.5" /> {busyAction === `end:${messageId}` ? "Ending..." : "End now"}
                       </Button>
                     </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </SettingCard>
+      )}
+
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} label="Save drafts" />
     </div>
   );
 }

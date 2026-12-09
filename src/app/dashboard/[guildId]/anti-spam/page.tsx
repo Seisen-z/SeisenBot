@@ -8,10 +8,10 @@ import { fetchApi } from "@/lib/api";
 import { toDashboardErrorState, type DashboardErrorState } from "@/lib/dashboard-errors";
 import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleMultiSelect, ChannelMultiSelect } from "@/components/ui/discord-selects";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, SettingCard, OptionTiles, RangeField, SaveBar, SwitchRow } from "@/components/ui/kit";
 import { DashboardErrorBanner } from "@/components/ui/dashboard-error-banner";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { ShieldAlertIcon } from "lucide-react";
+import { ShieldAlertIcon, GaugeIcon, GavelIcon, AlertTriangleIcon, TimerIcon, LogOutIcon, BanIcon, BellIcon, ShieldCheckIcon } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -65,8 +65,8 @@ function normalizeConfig(raw: any): AntiSpamConfig {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6 space-y-4">
-      <h2 className="text-base font-bold text-white">{title}</h2>
+    <div className="rounded-xl border border-border bg-[#15171c] p-6 space-y-4">
+      <h2 className="text-base font-semibold text-white">{title}</h2>
       {children}
     </div>
   );
@@ -146,36 +146,19 @@ export default function AntiSpamPage({ params }: { params: Promise<{ guildId: st
     setConfig((prev) => ({ ...prev, [key]: value }));
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      {/* ── Hero ── */}
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-28">
+      <StatusBanner
         icon={ShieldAlertIcon}
+        active={config.enabled}
         title="Anti-Spam"
-        subtitle="Rate-limit users who send too many messages in a short window. Configure the threshold, action, and exempt channels or roles."
-        stats={[
-          { label: "Status", value: config.enabled ? "Active" : "Disabled" },
-          { label: "Threshold", value: `${config.threshold} msgs / ${config.window_seconds}s` },
-          { label: "Action", value: config.action.charAt(0).toUpperCase() + config.action.slice(1) },
-          { label: "Exempt Channels", value: config.exempt_channel_ids.length },
-        ]}
-        actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            {lastLoadedAt && (
-              <span className="text-xs text-discord-text-muted">
-                Loaded {new Date().getTime() - lastLoadedAt.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
-            </Button>
-          </div>
-        }
-      />
+        description="Rate-limits members who send too many messages in a short window, then warns, times out, kicks or bans them."
+        onToggle={(v) => update("enabled", v)}
+      >
+        <Readout label="Trigger" value={`${config.threshold} msgs / ${config.window_seconds}s`} />
+        <Readout label="Action" value={config.action.charAt(0).toUpperCase() + config.action.slice(1) + (config.action === "timeout" ? ` · ${config.timeout_minutes}m` : "")} />
+        <Readout label="Exempt roles" value={config.exempt_role_ids.length} />
+        <Readout label="Exempt channels" value={config.exempt_channel_ids.length} />
+      </StatusBanner>
 
       {loadError && (
         <DashboardErrorBanner
@@ -186,163 +169,69 @@ export default function AntiSpamPage({ params }: { params: Promise<{ guildId: st
         />
       )}
 
-      {/* ── General Settings ── */}
-      <Section title="General Settings">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              checked={config.enabled}
-              onChange={(e) => update("enabled", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-            />
-            Enable Anti-Spam
-          </label>
-
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              checked={config.delete_messages}
-              onChange={(e) => update("delete_messages", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-            />
-            Delete spam messages
-          </label>
-
-          <label className="flex items-center gap-2 text-sm text-discord-text-muted">
-            <input
-              type="checkbox"
-              checked={config.dm_user_on_action}
-              onChange={(e) => update("dm_user_on_action", e.target.checked)}
-              className="h-4 w-4 rounded border-[#1E1F22] bg-discord-darkest text-discord-blurple"
-            />
-            DM user when actioned
-          </label>
-        </div>
-
-        {/* Log channel */}
-        <div>
-          <label className="mb-2 block text-sm font-medium text-discord-text-muted">
-            Log Channel <span className="text-discord-text-muted/60 font-normal">(optional)</span>
-          </label>
-          <ChannelSelect
-            guildId={guildId}
-            value={config.log_channel_id}
-            onChange={(id) => update("log_channel_id", id)}
-            placeholder="Select a channel for spam action logs…"
-          />
-        </div>
-
-        {/* DM message */}
-        {config.dm_user_on_action && (
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">DM Message</label>
-            <Textarea
-              value={config.dm_message}
-              onChange={(e) => update("dm_message", e.target.value)}
-              rows={2}
-              placeholder="Message sent to the user when they are actioned for spamming…"
-            />
-          </div>
-        )}
-      </Section>
-
-      {/* ── Detection Threshold ── */}
-      <Section title="Detection Threshold">
-        <p className="text-xs text-discord-text-muted/70 -mt-2">
-          The bot triggers when a user sends <strong className="text-discord-text">threshold</strong> or more messages
-          within the <strong className="text-discord-text">window</strong>. Adjust these to suit your server's normal chat pace.
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">
-              Threshold (messages) <span className="text-discord-text-muted/60 font-normal">1–20</span>
-            </label>
-            <Input
-              type="number"
-              min={1}
-              max={20}
-              value={config.threshold}
-              onChange={(e) => update("threshold", Math.max(1, Math.min(20, Number(e.target.value || 5))))}
-            />
-          </div>
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">
-              Window (seconds) <span className="text-discord-text-muted/60 font-normal">1–30</span>
-            </label>
-            <Input
-              type="number"
-              min={1}
-              max={30}
-              value={config.window_seconds}
-              onChange={(e) => update("window_seconds", Math.max(1, Math.min(30, Number(e.target.value || 5))))}
-            />
-          </div>
-        </div>
-        <p className="text-xs text-discord-text-muted/50">
-          Current setting: action triggers if a user sends <strong className="text-discord-text-muted">{config.threshold}</strong> messages
-          within <strong className="text-discord-text-muted">{config.window_seconds}</strong> second{config.window_seconds !== 1 ? "s" : ""}.
-        </p>
-      </Section>
-
-      {/* ── Action ── */}
-      <Section title="Action">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Action on Spam</label>
-            <select
-              value={config.action}
-              onChange={(e) => update("action", e.target.value as AntiSpamConfig["action"])}
-              className="flex h-10 w-full rounded-xl border border-white/14 bg-[#0c1825]/92 px-3 py-2 text-sm text-discord-text"
-            >
-              <option value="warn">⚠️ Warn only (DM, no punishment)</option>
-              <option value="timeout">⏱️ Timeout user</option>
-              <option value="kick">👢 Kick user</option>
-              <option value="ban">🔨 Ban user</option>
-            </select>
-          </div>
-
-          {config.action === "timeout" && (
-            <div>
-              <label className="mb-2 block text-sm font-medium text-discord-text-muted">
-                Timeout Duration (minutes)
-              </label>
-              <Input
-                type="number"
-                min={1}
-                max={40320}
-                value={config.timeout_minutes}
-                onChange={(e) => update("timeout_minutes", Math.max(1, Number(e.target.value || 10)))}
-              />
+      <div className="grid gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-7">
+          <SettingCard icon={GaugeIcon} title="Detection" description="How fast is too fast? Tune this to your server's normal chat pace.">
+            <div className="grid gap-8 md:grid-cols-2">
+              <RangeField label="Messages" hint="Sent by one member" min={1} max={20} value={config.threshold} onChange={(v) => update("threshold", v)} />
+              <RangeField label="Window" hint="Within this time" min={1} max={30} value={config.window_seconds} unit="sec" onChange={(v) => update("window_seconds", v)} />
             </div>
-          )}
-        </div>
-      </Section>
+            <p className="mt-6 rounded-xl bg-white/[0.045] px-4 py-3 text-sm text-muted-foreground">
+              Triggers when someone sends <span className="font-semibold text-white">{config.threshold}</span> messages within{" "}
+              <span className="font-semibold text-white">{config.window_seconds}</span> second{config.window_seconds !== 1 ? "s" : ""}.
+            </p>
+          </SettingCard>
 
-      {/* ── Exemptions ── */}
-      <Section title="Exemptions">
-        <p className="text-xs text-discord-text-muted/70 -mt-2">
-          Users with any exempt role, or messages posted in any exempt channel, will never be flagged for spam.
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Exempt Roles</label>
-            <RoleMultiSelect
-              guildId={guildId}
-              value={config.exempt_role_ids}
-              onChange={(ids) => update("exempt_role_ids", ids)}
+          <SettingCard icon={GavelIcon} title="Punishment" description="What happens when someone trips the detector.">
+            <OptionTiles<AntiSpamConfig["action"]>
+              value={config.action}
+              onChange={(v) => update("action", v)}
+              options={[
+                { value: "warn", label: "Warn", description: "DM only, no punishment", icon: AlertTriangleIcon, tone: "info" },
+                { value: "timeout", label: "Timeout", description: "Mute for a set time", icon: TimerIcon, tone: "warning" },
+                { value: "kick", label: "Kick", description: "Remove from the server", icon: LogOutIcon, tone: "danger" },
+                { value: "ban", label: "Ban", description: "Permanently remove", icon: BanIcon, tone: "danger" },
+              ]}
             />
-          </div>
-          <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Exempt Channels</label>
-            <ChannelMultiSelect
-              guildId={guildId}
-              value={config.exempt_channel_ids}
-              onChange={(ids) => update("exempt_channel_ids", ids)}
-            />
-          </div>
+            {config.action === "timeout" && (
+              <div className="mt-6 max-w-xs">
+                <RangeField label="Timeout length" min={1} max={1440} step={1} value={Math.min(config.timeout_minutes, 1440)} unit="min" onChange={(v) => update("timeout_minutes", v)} />
+              </div>
+            )}
+          </SettingCard>
         </div>
-      </Section>
+
+        <div className="space-y-6 xl:col-span-5">
+          <SettingCard icon={BellIcon} title="Response" description="Clean-up, notices and logs.">
+            <div className="space-y-3">
+              <SwitchRow title="Delete spam messages" description="Remove the flooding messages" checked={config.delete_messages} onChange={(v) => update("delete_messages", v)} />
+              <SwitchRow title="DM the member" description="Tell them why they were actioned" checked={config.dm_user_on_action} onChange={(v) => update("dm_user_on_action", v)} />
+              {config.dm_user_on_action && (
+                <Textarea value={config.dm_message} onChange={(e) => update("dm_message", e.target.value)} rows={3} placeholder="Message sent to the member..." />
+              )}
+              <div className="pt-2">
+                <label className="mb-2 block text-sm font-medium text-foreground">Log channel <span className="font-normal text-muted-foreground">(optional)</span></label>
+                <ChannelSelect guildId={guildId} value={config.log_channel_id} onChange={(id) => update("log_channel_id", id)} placeholder="Where actions are logged..." />
+              </div>
+            </div>
+          </SettingCard>
+
+          <SettingCard icon={ShieldCheckIcon} title="Exemptions" description="These members and channels are never flagged.">
+            <div className="space-y-4">
+              <div>
+                <label className="mb-2 block text-sm font-medium text-foreground">Roles</label>
+                <RoleMultiSelect guildId={guildId} value={config.exempt_role_ids} onChange={(ids) => update("exempt_role_ids", ids)} />
+              </div>
+              <div>
+                <label className="mb-2 block text-sm font-medium text-foreground">Channels</label>
+                <ChannelMultiSelect guildId={guildId} value={config.exempt_channel_ids} onChange={(ids) => update("exempt_channel_ids", ids)} />
+              </div>
+            </div>
+          </SettingCard>
+        </div>
+      </div>
+
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} />
     </div>
   );
 }

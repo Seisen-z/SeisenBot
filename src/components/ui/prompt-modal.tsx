@@ -56,21 +56,21 @@ export function PromptModal({
     >
       {/* Modal card */}
       <div
-        className="w-full max-w-sm rounded-2xl border border-[#3d3f45] shadow-2xl"
+        className="w-full max-w-sm rounded-xl border border-border"
         style={{
-          background: "linear-gradient(145deg, #2b2d31 0%, #232428 100%)",
+          background: "linear-gradient(145deg, #15171c 0%, #232428 100%)",
           animation: "promptIn 0.18s cubic-bezier(0.34,1.56,0.64,1)",
         }}
       >
         {/* Header */}
-        <div className="px-6 pt-5 pb-3 border-b border-[#1e1f22]">
-          <h2 className="text-base font-bold text-white">{title}</h2>
+        <div className="px-6 pt-5 pb-3 border-b border-border">
+          <h2 className="text-base font-semibold text-white">{title}</h2>
         </div>
 
         {/* Body */}
         <div className="px-6 py-5 flex flex-col gap-3">
           {label && (
-            <label className="text-xs font-semibold text-discord-text-muted uppercase tracking-wider">
+            <label className="text-sm font-medium text-foreground">
               {label}
             </label>
           )}
@@ -80,7 +80,7 @@ export function PromptModal({
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="bg-[#1e1f22] border-[#3d3f45] text-white placeholder:text-discord-text-muted focus:border-discord-blurple focus:ring-1 focus:ring-discord-blurple/40 rounded-lg"
+            className="bg-[#0f1115] border-border text-white placeholder:text-muted-foreground focus:border-discord-blurple focus:ring-1 focus:ring-discord-blurple/40 rounded-lg"
           />
         </div>
 
@@ -89,7 +89,7 @@ export function PromptModal({
           <Button
             variant="ghost"
             onClick={onCancel}
-            className="text-discord-text-muted hover:text-white hover:bg-white/5"
+            className="text-muted-foreground hover:text-white hover:bg-white/5"
           >
             Cancel
           </Button>

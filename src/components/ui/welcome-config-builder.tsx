@@ -534,17 +534,17 @@ function MessageEditModal({
   const usesEmbedMode = !usesAttachmentMode && message.message_mode === "embed";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[#2a2b31] bg-[#15161b] shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+      <div className="flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-[#2a2b31] bg-[#15161b]">
         <div className="flex items-center justify-between border-b border-[#2a2b31] px-5 py-4">
           <div>
-            <p className="text-xs uppercase tracking-[0.12em] text-discord-text-muted">Welcome Message Editor</p>
-            <h3 className="text-lg font-bold text-white">{message.name}</h3>
+            <p className="text-xs text-muted-foreground">Welcome Message Editor</p>
+            <h3 className="text-lg font-semibold text-white">{message.name}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-white/15 p-2 text-discord-text-muted transition hover:border-white/30 hover:text-white"
+            className="rounded-lg border border-white/15 p-2 text-muted-foreground transition hover:border-white/30 hover:text-white"
           >
             <XIcon className="h-4 w-4" />
           </button>
@@ -564,7 +564,7 @@ function MessageEditModal({
                 className={`min-w-[150px] border-b-2 px-4 py-3 text-sm font-semibold transition ${
                   active
                     ? "border-white/35 bg-[#1f2026] text-white"
-                    : "border-transparent text-discord-text-muted hover:bg-[#1c1d24] hover:text-white"
+                    : "border-transparent text-muted-foreground hover:bg-[#1c1d24] hover:text-white"
                 }`}
               >
                 {item.label}
@@ -578,15 +578,15 @@ function MessageEditModal({
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Name</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Name</label>
                   <Input value={message.name} onChange={(event) => onFieldChange("name", event.target.value)} />
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Group</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Group</label>
                   <select
                     value={message.group_id}
                     onChange={(event) => onFieldChange("group_id", event.target.value)}
-                    className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-discord-text"
+                    className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-foreground"
                   >
                     {groups.map((group) => (
                       <option key={group.id} value={group.id}>
@@ -596,7 +596,7 @@ function MessageEditModal({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Weight</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Weight</label>
                   <Input
                     type="number"
                     min={1}
@@ -606,17 +606,17 @@ function MessageEditModal({
                   />
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Message Style</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">Message Style</label>
                   <select
                     value={message.message_mode}
                     onChange={(event) => onFieldChange("message_mode", event.target.value === "normal" ? "normal" : "embed")}
-                    className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-discord-text"
+                    className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-foreground"
                   >
                     <option value="normal">Normal Message</option>
                     <option value="embed">Embed Message</option>
                   </select>
                 </div>
-                <label className="flex items-center gap-2 self-end pb-2 text-sm text-discord-text-muted">
+                <label className="flex items-center gap-2 self-end pb-2 text-sm text-muted-foreground">
                   <input
                     type="checkbox"
                     checked={message.enabled}
@@ -648,7 +648,7 @@ function MessageEditModal({
                   <div className="space-y-4 border-t border-[#1E1F22] pt-4">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                       <div>
-                        <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Embed Image URL</label>
+                        <label className="mb-2 block text-sm font-medium text-foreground">Embed Image URL</label>
                         <Input
                           value={message.embed_image}
                           onChange={(event) => onFieldChange("embed_image", event.target.value)}
@@ -656,11 +656,11 @@ function MessageEditModal({
                         />
                       </div>
                       <div>
-                        <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Dynamic Image</label>
+                        <label className="mb-2 block text-sm font-medium text-foreground">Dynamic Image</label>
                         <select
                           value={message.dynamic_image_id}
                           onChange={(event) => onFieldChange("dynamic_image_id", event.target.value)}
-                          className="flex h-10 w-full rounded-xl border border-white/14 bg-[#0c1825]/92 px-3 py-2 text-sm text-discord-text"
+                          className="flex h-10 w-full rounded-xl border border-white/14 bg-[#0c1825]/92 px-3 py-2 text-sm text-foreground"
                         >
                           <option value="">None</option>
                           {dynamicImages.map((image) => (
@@ -672,7 +672,7 @@ function MessageEditModal({
                       </div>
                     </div>
 
-                    <div className="rounded-lg border border-[#1E1F22] bg-[#202225]/70 p-3 text-xs text-discord-text-muted">
+                    <div className="rounded-lg border border-[#1E1F22] bg-[#202225]/70 p-3 text-xs text-muted-foreground">
                       Available tokens: ${"${guildname}"}, ${"${guildmembercount}"}, ${"${username}"}, ${"${userglobalnickname}"}, ${"${usermention}"}, ${"${userid}"}.
                     </div>
 
@@ -690,7 +690,7 @@ function MessageEditModal({
                   </div>
                 }
               >
-                <p className="text-sm text-discord-text-muted">This editor controls one welcome message in a randomized group.</p>
+                <p className="text-sm text-muted-foreground">This editor controls one welcome message in a randomized group.</p>
               </AdvancedEmbedEditor>
             </div>
           ) : (
@@ -723,7 +723,7 @@ function MessageEditModal({
 
               {(currentDynamicImage || (!usesEmbedMode && message.embed_image)) && (
                 <div className="rounded-xl border border-[#2a2b31] bg-[#121317] p-4">
-                  <p className="mb-3 text-xs uppercase tracking-[0.12em] text-discord-text-muted">Image Attachment Preview</p>
+                  <p className="mb-3 text-xs text-muted-foreground">Image Attachment Preview</p>
                   {currentDynamicImage ? (
                     <BotRenderedDynamicImage
                       guildId={guildId}
@@ -735,7 +735,7 @@ function MessageEditModal({
                     <img
                       src={applyWelcomeTokens(message.embed_image)}
                       alt="Attachment"
-                      className="max-h-[300px] w-auto rounded-lg border border-white/10"
+                      className="max-h-[300px] w-auto rounded-lg border border-border"
                     />
                   )}
                 </div>
@@ -949,7 +949,7 @@ function DynamicImageCanvas({
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-[10px] font-semibold uppercase tracking-wide text-discord-text-muted/80">
+                    <div className="flex h-full w-full items-center justify-center text-xs font-medium text-muted-foreground/80">
                       Empty Logo
                     </div>
                   )}
@@ -1087,7 +1087,7 @@ function BotRenderedDynamicImage({
       ) : (
         <DynamicImageCanvas image={image} onClick={onClick} className={onClick ? "cursor-pointer" : undefined} />
       )}
-      {loading && <p className="mt-2 text-xs text-discord-text-muted">Rendering exact bot preview...</p>}
+      {loading && <p className="mt-2 text-xs text-muted-foreground">Rendering exact bot preview...</p>}
       {failed && <p className="mt-2 text-xs text-amber-300">Bot preview unavailable. Showing local editor preview.</p>}
     </div>
   );
@@ -1164,22 +1164,22 @@ function DynamicImageEditorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="flex h-[92vh] w-full max-w-6xl overflow-hidden rounded-2xl border border-[#2a2b31] bg-[#15161b] shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+      <div className="flex h-[92vh] w-full max-w-6xl overflow-hidden rounded-xl border border-[#2a2b31] bg-[#15161b]">
         <div className="flex w-[320px] flex-col border-r border-[#2a2b31] bg-[#14151a]">
           <div className="border-b border-[#2a2b31] px-4 py-4">
-            <p className="text-xs uppercase tracking-[0.12em] text-discord-text-muted">Dynamic Image</p>
-            <h3 className="text-lg font-bold text-white">{image.name}</h3>
+            <p className="text-xs text-muted-foreground">Dynamic Image</p>
+            <h3 className="text-lg font-semibold text-white">{image.name}</h3>
           </div>
 
           <div className="space-y-3 border-b border-[#2a3b52] px-4 py-4">
             <div>
-              <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Image Name</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Image Name</label>
               <Input value={image.name} onChange={(event) => onUpdate({ ...image, name: event.target.value })} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Width</label>
+                <label className="mb-2 block text-sm font-medium text-foreground">Width</label>
                 <Input
                   type="number"
                   min={128}
@@ -1189,7 +1189,7 @@ function DynamicImageEditorModal({
                 />
               </div>
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Height</label>
+                <label className="mb-2 block text-sm font-medium text-foreground">Height</label>
                 <Input
                   type="number"
                   min={128}
@@ -1200,7 +1200,7 @@ function DynamicImageEditorModal({
               </div>
             </div>
             <div>
-              <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Canvas Background</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Canvas Background</label>
               <Input
                 value={image.background_color}
                 onChange={(event) => onUpdate({ ...image, background_color: event.target.value })}
@@ -1210,33 +1210,33 @@ function DynamicImageEditorModal({
           </div>
 
           <div className="flex items-center justify-between px-4 pt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Layers</p>
+            <p className="text-sm font-medium text-foreground">Layers</p>
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => addLayer("text")}
-                className="rounded-lg border border-white/15 px-2 py-1 text-xs text-discord-text-muted transition hover:border-white/35 hover:text-white"
+                className="rounded-lg border border-white/15 px-2 py-1 text-xs text-muted-foreground transition hover:border-white/35 hover:text-white"
               >
                 + Text
               </button>
               <button
                 type="button"
                 onClick={() => addLayer("avatar")}
-                className="rounded-lg border border-white/15 px-2 py-1 text-xs text-discord-text-muted transition hover:border-white/35 hover:text-white"
+                className="rounded-lg border border-white/15 px-2 py-1 text-xs text-muted-foreground transition hover:border-white/35 hover:text-white"
               >
                 + Avatar
               </button>
               <button
                 type="button"
                 onClick={() => addLayer("logo")}
-                className="rounded-lg border border-white/15 px-2 py-1 text-xs text-discord-text-muted transition hover:border-white/35 hover:text-white"
+                className="rounded-lg border border-white/15 px-2 py-1 text-xs text-muted-foreground transition hover:border-white/35 hover:text-white"
               >
                 + Logo
               </button>
               <button
                 type="button"
                 onClick={() => addLayer("block")}
-                className="rounded-lg border border-white/15 px-2 py-1 text-xs text-discord-text-muted transition hover:border-white/35 hover:text-white"
+                className="rounded-lg border border-white/15 px-2 py-1 text-xs text-muted-foreground transition hover:border-white/35 hover:text-white"
               >
                 + Block
               </button>
@@ -1261,14 +1261,14 @@ function DynamicImageEditorModal({
                     className="min-w-0 flex-1 text-left"
                   >
                     <div className="text-sm font-semibold text-white">{layer.name}</div>
-                    <div className="text-xs text-discord-text-muted">{layer.type} · {layer.z_position}</div>
+                    <div className="text-xs text-muted-foreground">{layer.type} · {layer.z_position}</div>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       removeLayer(layer.id);
                     }}
-                    className="rounded p-1 text-discord-text-muted transition hover:bg-red-500/20 hover:text-red-300"
+                    className="rounded p-1 text-muted-foreground transition hover:bg-red-500/20 hover:text-red-300"
                   >
                     <Trash2Icon className="h-4 w-4" />
                   </button>
@@ -1281,13 +1281,13 @@ function DynamicImageEditorModal({
         <div className="flex flex-1 flex-col">
           <div className="flex items-center justify-between border-b border-[#2a2b31] px-5 py-4">
             <div>
-              <p className="text-xs uppercase tracking-[0.12em] text-discord-text-muted">Live Canvas</p>
-              <h4 className="text-lg font-bold text-white">Dynamic Image Designer</h4>
+              <p className="text-xs text-muted-foreground">Live Canvas</p>
+              <h4 className="text-lg font-semibold text-white">Dynamic Image Designer</h4>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-white/15 p-2 text-discord-text-muted transition hover:border-white/30 hover:text-white"
+              className="rounded-lg border border-white/15 p-2 text-muted-foreground transition hover:border-white/30 hover:text-white"
             >
               <XIcon className="h-4 w-4" />
             </button>
@@ -1304,35 +1304,35 @@ function DynamicImageEditorModal({
                   onSelectLayer={setSelectedLayerId}
                   onLayerMove={moveLayer}
                 />
-                <p className="mt-3 text-xs text-discord-text-muted">Tip: Click a layer and drag it directly on the canvas to reposition.</p>
+                <p className="mt-3 text-xs text-muted-foreground">Tip: Click a layer and drag it directly on the canvas to reposition.</p>
               </div>
 
               <div className="rounded-xl border border-[#2a2b31] bg-[#121317] p-4">
-                <p className="mb-2 text-xs uppercase tracking-[0.12em] text-discord-text-muted">Exact Runtime Preview</p>
+                <p className="mb-2 text-xs text-muted-foreground">Exact Runtime Preview</p>
                 <BotRenderedDynamicImage
                   guildId={guildId}
                   image={image}
                   className="mx-auto max-w-[820px]"
                   simulateUserId={simulateUserId}
                 />
-                <p className="mt-3 text-xs text-discord-text-muted">This preview is generated by the bot renderer used for real welcome messages.</p>
+                <p className="mt-3 text-xs text-muted-foreground">This preview is generated by the bot renderer used for real welcome messages.</p>
               </div>
             </div>
 
             <div className="rounded-xl border border-[#2a2b31] bg-[#14151a] p-4">
-              {!selectedLayer && <p className="text-sm text-discord-text-muted">Select a layer to edit its properties.</p>}
+              {!selectedLayer && <p className="text-sm text-muted-foreground">Select a layer to edit its properties.</p>}
 
               {selectedLayer && (
                 <div className="space-y-3">
                   <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Layer Name</label>
+                    <label className="mb-2 block text-sm font-medium text-foreground">Layer Name</label>
                     <Input
                       value={selectedLayer.name}
                       onChange={(event) => updateLayer(selectedLayer.id, { name: event.target.value })}
                     />
                   </div>
 
-                  <label className="flex items-center gap-2 text-sm text-discord-text-muted">
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
                     <input
                       type="checkbox"
                       checked={selectedLayer.enabled}
@@ -1343,11 +1343,11 @@ function DynamicImageEditorModal({
                   </label>
 
                   <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Layer Position</label>
+                    <label className="mb-2 block text-sm font-medium text-foreground">Layer Position</label>
                     <select
                       value={selectedLayer.z_position}
                       onChange={(event) => updateLayer(selectedLayer.id, { z_position: event.target.value === "back" ? "back" : "front" })}
-                      className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-discord-text"
+                      className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-foreground"
                     >
                       <option value="back">Back</option>
                       <option value="front">Front</option>
@@ -1357,7 +1357,7 @@ function DynamicImageEditorModal({
                   {selectedLayer.type === "text" && (
                     <>
                       <div>
-                        <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Text</label>
+                        <label className="mb-2 block text-sm font-medium text-foreground">Text</label>
                         <Textarea
                           className="h-24"
                           value={selectedLayer.text}
@@ -1365,7 +1365,7 @@ function DynamicImageEditorModal({
                         />
                       </div>
 
-                      <label className="flex items-center gap-2 text-sm text-discord-text-muted">
+                      <label className="flex items-center gap-2 text-sm text-muted-foreground">
                         <input
                           type="checkbox"
                           checked={selectedLayer.font_weight === "bold"}
@@ -1379,7 +1379,7 @@ function DynamicImageEditorModal({
 
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Text Align</label>
+                          <label className="mb-2 block text-sm font-medium text-foreground">Text Align</label>
                           <select
                             value={selectedLayer.text_align}
                             onChange={(event) =>
@@ -1390,7 +1390,7 @@ function DynamicImageEditorModal({
                                     : "left",
                               })
                             }
-                            className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-discord-text"
+                            className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-foreground"
                           >
                             <option value="left">Left</option>
                             <option value="center">Center</option>
@@ -1398,7 +1398,7 @@ function DynamicImageEditorModal({
                           </select>
                         </div>
                         <div>
-                          <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Text Position</label>
+                          <label className="mb-2 block text-sm font-medium text-foreground">Text Position</label>
                           <select
                             value={selectedLayer.text_vertical_align}
                             onChange={(event) =>
@@ -1409,7 +1409,7 @@ function DynamicImageEditorModal({
                                     : "top",
                               })
                             }
-                            className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-discord-text"
+                            className="flex h-10 w-full rounded-xl border border-white/14 bg-[rgba(24,24,27,0.92)] px-3 py-2 text-sm text-foreground"
                           >
                             <option value="top">Top</option>
                             <option value="middle">Middle</option>
@@ -1422,7 +1422,7 @@ function DynamicImageEditorModal({
 
                   {selectedLayer.type === "logo" && (
                     <div>
-                      <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Logo Image URL</label>
+                      <label className="mb-2 block text-sm font-medium text-foreground">Logo Image URL</label>
                       <Input
                         value={selectedLayer.image_url}
                         onChange={(event) => updateLayer(selectedLayer.id, { image_url: event.target.value })}
@@ -1433,7 +1433,7 @@ function DynamicImageEditorModal({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">X</label>
+                      <label className="mb-2 block text-sm font-medium text-foreground">X</label>
                       <Input
                         type="number"
                         value={selectedLayer.x}
@@ -1441,7 +1441,7 @@ function DynamicImageEditorModal({
                       />
                     </div>
                     <div>
-                      <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Y</label>
+                      <label className="mb-2 block text-sm font-medium text-foreground">Y</label>
                       <Input
                         type="number"
                         value={selectedLayer.y}
@@ -1452,7 +1452,7 @@ function DynamicImageEditorModal({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Width</label>
+                      <label className="mb-2 block text-sm font-medium text-foreground">Width</label>
                       <Input
                         type="number"
                         value={selectedLayer.width}
@@ -1460,7 +1460,7 @@ function DynamicImageEditorModal({
                       />
                     </div>
                     <div>
-                      <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Height</label>
+                      <label className="mb-2 block text-sm font-medium text-foreground">Height</label>
                       <Input
                         type="number"
                         value={selectedLayer.height}
@@ -1471,7 +1471,7 @@ function DynamicImageEditorModal({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Color</label>
+                      <label className="mb-2 block text-sm font-medium text-foreground">Color</label>
                       <Input
                         value={selectedLayer.color}
                         onChange={(event) => updateLayer(selectedLayer.id, { color: event.target.value })}
@@ -1479,7 +1479,7 @@ function DynamicImageEditorModal({
                       />
                     </div>
                     <div>
-                      <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Opacity %</label>
+                      <label className="mb-2 block text-sm font-medium text-foreground">Opacity %</label>
                       <Input
                         type="number"
                         min={0}
@@ -1493,7 +1493,7 @@ function DynamicImageEditorModal({
                   {selectedLayer.type !== "avatar" && (
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Font Size</label>
+                        <label className="mb-2 block text-sm font-medium text-foreground">Font Size</label>
                         <Input
                           type="number"
                           min={8}
@@ -1503,7 +1503,7 @@ function DynamicImageEditorModal({
                         />
                       </div>
                       <div>
-                        <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Radius</label>
+                        <label className="mb-2 block text-sm font-medium text-foreground">Radius</label>
                         <Input
                           type="number"
                           min={0}
@@ -1542,26 +1542,26 @@ function SimulationModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-xl rounded-2xl border border-[#2a2b31] bg-[#15161b] shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+      <div className="w-full max-w-xl rounded-xl border border-[#2a2b31] bg-[#15161b]">
         <div className="flex items-center justify-between border-b border-[#2a2b31] px-6 py-4">
-          <h3 className="text-2xl font-bold text-white">Simulate Join</h3>
+          <h3 className="text-2xl font-semibold text-white">Simulate Join</h3>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-white/15 p-2 text-discord-text-muted transition hover:border-white/30 hover:text-white"
+            className="rounded-lg border border-white/15 p-2 text-muted-foreground transition hover:border-white/30 hover:text-white"
           >
             <XIcon className="h-4 w-4" />
           </button>
         </div>
 
         <div className="space-y-3 px-6 py-5">
-          <p className="text-sm text-discord-text-muted">Select which randomized groups should be included in this simulation.</p>
+          <p className="text-sm text-muted-foreground">Select which randomized groups should be included in this simulation.</p>
           <div className="max-h-[260px] space-y-2 overflow-y-auto rounded-lg border border-[#2a2b31] bg-[#14151a] p-3">
             {groups.map((group) => {
               const checked = selectedGroupIds.includes(group.id);
               return (
-                <label key={group.id} className="flex items-center justify-between rounded-md border border-[#2a2b31] bg-[#1a1b21] px-3 py-2 text-sm text-discord-text">
+                <label key={group.id} className="flex items-center justify-between rounded-md border border-[#2a2b31] bg-[#1a1b21] px-3 py-2 text-sm text-foreground">
                   <span>{group.name}</span>
                   <input
                     type="checkbox"
@@ -1615,13 +1615,13 @@ function AttachDynamicImageModal({
   if (!open || !image) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-3xl rounded-2xl border border-[#2a2b31] bg-[#15161b] shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+      <div className="w-full max-w-3xl rounded-xl border border-[#2a2b31] bg-[#15161b]">
         <div className="flex items-center justify-end px-4 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-white/15 p-2 text-discord-text-muted transition hover:border-white/30 hover:text-white"
+            className="rounded-lg border border-white/15 p-2 text-muted-foreground transition hover:border-white/30 hover:text-white"
           >
             <XIcon className="h-4 w-4" />
           </button>
@@ -1633,8 +1633,8 @@ function AttachDynamicImageModal({
           </div>
 
           <h3 className="mb-2 text-2xl font-bold tracking-tight text-white">Select a message</h3>
-          <p className="mb-1 text-xs text-discord-text-muted">Green messages are already using this dynamic image.</p>
-          <p className="mb-3 text-xs text-discord-text-muted/80">Click an active message again to unselect it.</p>
+          <p className="mb-1 text-xs text-muted-foreground">Green messages are already using this dynamic image.</p>
+          <p className="mb-3 text-xs text-muted-foreground/80">Click an active message again to unselect it.</p>
 
           <div className="space-y-2">
             {messages.map((message, index) => {
@@ -1650,14 +1650,14 @@ function AttachDynamicImageModal({
                   className={`flex w-full items-center justify-between rounded-lg border px-4 py-3 text-left transition ${
                     isAttached
                       ? "border-white/30 bg-white/15 text-white hover:bg-white/20"
-                      : "border-[#2a2b31] bg-[#1a1b21] text-discord-text hover:bg-[#24262d]"
+                      : "border-[#2a2b31] bg-[#1a1b21] text-foreground hover:bg-[#24262d]"
                   }`}
                 >
                   <div>
                     <p className="text-lg font-semibold">{message.name || `Message ${index + 1}`}</p>
-                    <p className={`text-xs ${isAttached ? "text-white/75" : "text-discord-text-muted"}`}>{groupName}</p>
+                    <p className={`text-xs ${isAttached ? "text-white/75" : "text-muted-foreground"}`}>{groupName}</p>
                   </div>
-                  <span className={`text-xs font-semibold uppercase tracking-wide ${isAttached ? "text-white" : "text-discord-text-muted"}`}>
+                  <span className={`text-xs font-semibold ${isAttached ? "text-white" : "text-muted-foreground"}`}>
                     {isAttached ? "Active" : "Select"}
                   </span>
                 </button>
@@ -1665,7 +1665,7 @@ function AttachDynamicImageModal({
             })}
 
             {messages.length === 0 && (
-              <div className="rounded-lg border border-dashed border-[#3a3b42] bg-[#1a1b21] p-5 text-center text-sm text-discord-text-muted">
+              <div className="rounded-lg border border-dashed border-[#3a3b42] bg-[#1a1b21] p-5 text-center text-sm text-muted-foreground">
                 Create a message first, then attach this dynamic image.
               </div>
             )}
@@ -1973,11 +1973,11 @@ export function WelcomeConfigBuilder({
   };
 
   return (
-    <div className="rounded-2xl border border-[#1E1F22] bg-[#1f2024] p-5">
+    <div className="rounded-xl border border-[#1E1F22] bg-[#1f2024] p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-white">Welcome Messages</h2>
-          <p className="text-sm text-discord-text-muted">Build randomized join messages, dynamic images, and simulation exactly from one place.</p>
+          <h2 className="text-xl font-semibold text-white">Welcome Messages</h2>
+          <p className="text-sm text-muted-foreground">Build randomized join messages, dynamic images, and simulation exactly from one place.</p>
         </div>
         <div className="flex items-center gap-2">
           <Button onClick={() => setSimulationOpen(true)} className="bg-[#8f939c] text-white hover:bg-[#7f838c]">
@@ -1988,7 +1988,7 @@ export function WelcomeConfigBuilder({
       </div>
 
       <div className="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-[#2a2b31] bg-[#1a1b21] p-4 md:grid-cols-2 lg:grid-cols-3">
-        <label className="flex items-center gap-2 text-sm text-discord-text-muted">
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
           <input
             type="checkbox"
             checked={welcomeEnabled}
@@ -1998,7 +1998,7 @@ export function WelcomeConfigBuilder({
           Enable welcome messages
         </label>
 
-        <label className="flex items-center gap-2 text-sm text-discord-text-muted">
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
           <input
             type="checkbox"
             checked={sendWelcomeOnJoin}
@@ -2009,7 +2009,7 @@ export function WelcomeConfigBuilder({
         </label>
 
         <div>
-          <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-discord-text-muted">Default Welcome Channel</label>
+          <label className="mb-2 block text-sm font-medium text-foreground">Default Welcome Channel</label>
           <ChannelSelect
             guildId={guildId}
             value={welcomeChannelId}
@@ -2034,7 +2034,7 @@ export function WelcomeConfigBuilder({
               className={`flex-1 border-b-2 px-4 py-3 text-sm font-semibold transition ${
                 active
                   ? "border-white/35 bg-[#1f2026] text-white"
-                  : "border-transparent text-discord-text-muted hover:bg-[#1c1d24] hover:text-white"
+                  : "border-transparent text-muted-foreground hover:bg-[#1c1d24] hover:text-white"
               }`}
             >
               {item.label}
@@ -2046,7 +2046,7 @@ export function WelcomeConfigBuilder({
       {tab === "messages" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-discord-text-muted">Each group sends one weighted-random message when onboarding welcome runs.</p>
+            <p className="text-sm text-muted-foreground">Each group sends one weighted-random message when onboarding welcome runs.</p>
             <Button onClick={addGroup} className="bg-[#2a2c33] hover:bg-[#353840]">
               <PlusIcon className="mr-1 h-4 w-4" />
               New group
@@ -2104,7 +2104,7 @@ export function WelcomeConfigBuilder({
                       <div key={message.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2a2b31] bg-[#1a1b21] px-3 py-2">
                         <div>
                           <p className="font-semibold text-white">{message.name}</p>
-                          <p className="text-xs text-discord-text-muted">
+                          <p className="text-xs text-muted-foreground">
                             Send probability: {probability}% - Mode: {modeLabel}{dynamic ? ` - Dynamic: ${dynamic.name}` : ""}
                           </p>
                         </div>
@@ -2119,13 +2119,13 @@ export function WelcomeConfigBuilder({
                               onChange={(event) => patchMessage(message.id, { weight: clampNumber(event.target.value, 1, 1, 999) })}
                               className="h-8 w-[64px]"
                             />
-                            <span className="text-sm text-discord-text-muted">x</span>
+                            <span className="text-sm text-muted-foreground">x</span>
                           </div>
 
                           <button
                             type="button"
                             onClick={() => setEditingMessageId(message.id)}
-                            className="rounded-lg border border-white/15 p-2 text-discord-text-muted transition hover:border-white/35 hover:text-white"
+                            className="rounded-lg border border-white/15 p-2 text-muted-foreground transition hover:border-white/35 hover:text-white"
                           >
                             <PencilIcon className="h-4 w-4" />
                           </button>
@@ -2133,7 +2133,7 @@ export function WelcomeConfigBuilder({
                           <button
                             type="button"
                             onClick={() => duplicateMessage(message)}
-                            className="rounded-lg border border-white/15 p-2 text-discord-text-muted transition hover:border-white/35 hover:text-white"
+                            className="rounded-lg border border-white/15 p-2 text-muted-foreground transition hover:border-white/35 hover:text-white"
                           >
                             <CopyIcon className="h-4 w-4" />
                           </button>
@@ -2154,7 +2154,7 @@ export function WelcomeConfigBuilder({
                     <button
                       type="button"
                       onClick={() => addMessageToGroup(group.id)}
-                      className="flex h-14 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[#3a3b42] bg-[#1a1b21] text-discord-text-muted transition hover:border-white/30 hover:text-white"
+                      className="flex h-14 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[#3a3b42] bg-[#1a1b21] text-muted-foreground transition hover:border-white/30 hover:text-white"
                     >
                       <PlusIcon className="h-4 w-4" />
                       New message
@@ -2169,10 +2169,10 @@ export function WelcomeConfigBuilder({
 
       {tab === "dynamic" && (
         <div className="space-y-4">
-          <p className="text-sm text-discord-text-muted">
+          <p className="text-sm text-muted-foreground">
             Dynamic images are attached per message. Layers support text tokens, member avatar blocks, and styled backgrounds.
           </p>
-          <p className="text-xs text-discord-text-muted/80">
+          <p className="text-xs text-muted-foreground/80">
             Note: token values like username, avatar, and member count will change per target member when messages are actually sent.
           </p>
 
@@ -2186,18 +2186,18 @@ export function WelcomeConfigBuilder({
                   onClick={() => setEditingImageId(image.id)}
                   simulateUserId={simulateUserId}
                 />
-                <p className="mb-2 text-xs text-discord-text-muted">Click image to open designer</p>
+                <p className="mb-2 text-xs text-muted-foreground">Click image to open designer</p>
 
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-semibold text-white">{image.name}</p>
-                    <p className="text-xs text-discord-text-muted">{image.width} x {image.height}px - {image.layers.length} layers</p>
+                    <p className="text-xs text-muted-foreground">{image.width} x {image.height}px - {image.layers.length} layers</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setEditingImageId(image.id)}
-                      className="rounded-lg border border-white/15 p-2 text-discord-text-muted transition hover:border-white/35 hover:text-white"
+                      className="rounded-lg border border-white/15 p-2 text-muted-foreground transition hover:border-white/35 hover:text-white"
                     >
                       <SettingsIcon className="h-4 w-4" />
                     </button>
@@ -2225,7 +2225,7 @@ export function WelcomeConfigBuilder({
             <button
               type="button"
               onClick={addDynamicImage}
-              className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-[#3a3b42] bg-[#1a1b21] text-discord-text-muted transition hover:border-white/30 hover:text-white"
+              className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-[#3a3b42] bg-[#1a1b21] text-muted-foreground transition hover:border-white/30 hover:text-white"
             >
               <PlusIcon className="mb-2 h-6 w-6" />
               <span className="text-xl font-semibold">New dynamic image</span>
@@ -2236,8 +2236,8 @@ export function WelcomeConfigBuilder({
 
       {tab === "simulation" && (
         <div className="space-y-4">
-          <p className="text-sm text-discord-text-muted">Run local simulations to preview which messages are selected from each randomized group.</p>
-          <p className="text-xs text-discord-text-muted/80">Simulation renders with your logged-in Discord identity for tokenized fields.</p>
+          <p className="text-sm text-muted-foreground">Run local simulations to preview which messages are selected from each randomized group.</p>
+          <p className="text-xs text-muted-foreground/80">Simulation renders with your logged-in Discord identity for tokenized fields.</p>
           <div className="flex items-center gap-2">
             <Button onClick={() => setSimulationOpen(true)} className="bg-[#8f939c] text-white hover:bg-[#7f838c]">
               <PlayIcon className="mr-1 h-4 w-4" />
@@ -2259,7 +2259,7 @@ export function WelcomeConfigBuilder({
 
           <div className="space-y-4">
             {simulationResults.length === 0 && (
-              <div className="rounded-xl border border-dashed border-[#3a3b42] bg-[#14151a] p-8 text-center text-discord-text-muted">
+              <div className="rounded-xl border border-dashed border-[#3a3b42] bg-[#14151a] p-8 text-center text-muted-foreground">
                 No simulation has run yet.
               </div>
             )}
@@ -2275,7 +2275,7 @@ export function WelcomeConfigBuilder({
                   <div className="mb-3 flex items-center justify-between">
                     <div>
                       <p className="font-semibold text-white">{message.name}</p>
-                      <p className="text-xs text-discord-text-muted">Picked from {group?.name || "Unknown group"}</p>
+                      <p className="text-xs text-muted-foreground">Picked from {group?.name || "Unknown group"}</p>
                     </div>
                   </div>
 
@@ -2309,7 +2309,7 @@ export function WelcomeConfigBuilder({
 
                   {dynamic && (
                     <div className="mt-3 rounded-xl border border-[#2a2b31] bg-[#121317] p-3">
-                      <p className="mb-2 text-xs uppercase tracking-[0.12em] text-discord-text-muted">Attached Dynamic Image</p>
+                      <p className="mb-2 text-xs text-muted-foreground">Attached Dynamic Image</p>
                       <BotRenderedDynamicImage guildId={guildId} image={dynamic} className="max-w-xl" simulateUserId={simulateUserId} />
                     </div>
                   )}
@@ -2320,7 +2320,7 @@ export function WelcomeConfigBuilder({
         </div>
       )}
 
-      <div className="mt-5 rounded-lg border border-[#1E1F22] bg-[#202225]/70 p-3 text-xs text-discord-text-muted">
+      <div className="mt-5 rounded-lg border border-[#1E1F22] bg-[#202225]/70 p-3 text-xs text-muted-foreground">
         Template variables supported in welcome content, embeds, and dynamic text layers: ${"${guildname}"}, ${"${guildmembercount}"}, ${"${username}"}, ${"${userglobalnickname}"}, ${"${usermention}"}, ${"${userid}"}.
       </div>
 

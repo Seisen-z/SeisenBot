@@ -1,23 +1,8 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans, Sora } from 'next/font/google';
 import './globals.css';
 import { cn } from '@/lib/utils';
 import ClientLayout from '@/components/layout/ClientLayout';
 import { ToastProvider } from '@/components/ui/toast';
-
-const bodyFont = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  variable: '--font-body',
-  weight: ['400', '500', '600', '700'],
-  preload: false,
-});
-
-const displayFont = Sora({
-  subsets: ['latin'],
-  variable: '--font-display',
-  weight: ['500', '600', '700', '800'],
-  preload: false,
-});
 
 
 export const metadata: Metadata = {
@@ -35,7 +20,12 @@ export default async function RootLayout({
 }) {
   return (
     <html lang="en" className="dark h-full">
-      <body className={cn(bodyFont.variable, displayFont.variable, 'h-full bg-discord-dark text-discord-text antialiased')}>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+      </head>
+      <body className={cn('h-full bg-background text-foreground antialiased')}>
         <ToastProvider>
           <ClientLayout>
             {children}

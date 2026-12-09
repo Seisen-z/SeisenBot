@@ -1,13 +1,12 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, SettingCard, SaveBar } from "@/components/ui/kit";
 import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
-import { Button } from "@/components/ui/button";
 import { ChannelMultiSelect } from "@/components/ui/discord-selects";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { FileJson2Icon, RefreshCcwIcon } from "lucide-react";
+import { FileJson2Icon, GlobeIcon, LockIcon } from "lucide-react";
 
 type MacroImportConfig = {
   enabled: boolean;
@@ -85,99 +84,40 @@ export default function MacroImportPage({ params }: { params: Promise<{ guildId:
   };
 
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-28">
+      <StatusBanner
         icon={FileJson2Icon}
-        title="Macro Import"
-        subtitle="When a member uploads a recognized macro .json file in one of these channels or forums, the bot replies with a Macro's File Import URL embed listing the required units and the download link."
-        stats={[
-          { label: "Public Channels", value: config.channel_ids.length },
-          { label: "Private Channels", value: config.private_channel_ids.length },
-          { label: "Status", value: config.enabled ? "Enabled" : "Disabled" },
-        ]}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button variant="outline" onClick={() => loadConfig(false)}>
-              <RefreshCcwIcon className="mr-2 h-4 w-4" />
-              Refresh
-            </Button>
-            <Button variant="discord" onClick={saveConfig} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
-            </Button>
-          </div>
-        }
-      />
+        active={config.enabled}
+        title="Macro import"
+        description="When a member uploads a recognised macro .json, the bot replies with the required units and an import link."
+        onToggle={(v) => setConfig((prev) => ({ ...prev, enabled: v }))}
+      >
+        <Readout label="Public channels" value={config.channel_ids.length} />
+        <Readout label="Private (/import)" value={config.private_channel_ids.length} />
+      </StatusBanner>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <label className="space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">Enabled</span>
-          <select
-            value={config.enabled ? "1" : "0"}
-            onChange={(e) => setConfig((prev) => ({ ...prev, enabled: e.target.value === "1" }))}
-            className="h-10 w-full rounded-md border border-[#1E1F22] bg-[#1f2023] px-3 text-sm outline-none transition focus:border-white/30 text-discord-text"
-          >
-            <option value="1">Enabled</option>
-            <option value="0">Disabled</option>
-          </select>
-        </label>
-
-        <label className="space-y-2 md:col-span-2 xl:col-span-3">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">
-            Watched Channels &amp; Forums (Public)
-            <span className="ml-1 normal-case text-[10px] text-discord-text-muted">
-              — everyone in the channel sees the full reply, including the Import URL
-            </span>
-          </span>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+        <SettingCard icon={GlobeIcon} title="Public channels" description="Everyone sees the full reply, including the import URL. Only valid macro files get a reply; anything else is deleted.">
           <ChannelMultiSelect
             guildId={guildId}
             value={config.channel_ids}
-            onChange={(ids) =>
-              setConfig((prev) => ({
-                ...prev,
-                channel_ids: ids,
-                private_channel_ids: prev.private_channel_ids.filter((id) => !ids.includes(id)),
-              }))
-            }
+            onChange={(ids) => setConfig((prev) => ({ ...prev, channel_ids: ids, private_channel_ids: prev.private_channel_ids.filter((id) => !ids.includes(id)) }))}
             types={[0, 5, 15]}
-            placeholder="Select channels or forums to watch for macro uploads..."
+            placeholder="Select channels or forums to watch..."
           />
-        </label>
-
-        <label className="space-y-2 md:col-span-2 xl:col-span-3">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-discord-text-muted">
-            Watched Channels &amp; Forums (Private / /import-only)
-            <span className="ml-1 normal-case text-[10px] text-discord-text-muted">
-              — direct posts get deleted; members must use /import, whose reply is a real Discord ephemeral message
-            </span>
-          </span>
+        </SettingCard>
+        <SettingCard icon={LockIcon} title="Private channels" description="Direct posts are deleted. Members run /import and attach the file; the reply is ephemeral.">
           <ChannelMultiSelect
             guildId={guildId}
             value={config.private_channel_ids}
-            onChange={(ids) =>
-              setConfig((prev) => ({
-                ...prev,
-                private_channel_ids: ids,
-                channel_ids: prev.channel_ids.filter((id) => !ids.includes(id)),
-              }))
-            }
+            onChange={(ids) => setConfig((prev) => ({ ...prev, private_channel_ids: ids, channel_ids: prev.channel_ids.filter((id) => !ids.includes(id)) }))}
             types={[0, 5, 15]}
-            placeholder="Select channels or forums where /import is required..."
+            placeholder="Select channels where /import is required..."
           />
-        </label>
+        </SettingCard>
       </div>
-
-      <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 text-xs text-discord-text-muted">
-        Public channels: only files matching a known macro schema trigger a reply — unrelated .json uploads are
-        deleted along with anything else that isn&apos;t a valid macro. Private channels: posting directly is not
-        allowed at all (everything gets deleted) — members must run <code>/import</code> and attach their file to
-        the command itself, which replies ephemerally (only they can see it, exactly like a normal Discord
-        ephemeral command response). A channel can be public or private, not both.
-      </div>
+      <p className="text-xs text-muted-foreground">A channel can be public or private, not both.</p>
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={saveConfig} />
     </div>
   );
 }

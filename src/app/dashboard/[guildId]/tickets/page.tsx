@@ -6,9 +6,9 @@ import { fetchApi } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { ChannelSelect, RoleMultiSelect } from "@/components/ui/discord-selects";
 import { AdvancedEmbedEditor } from "@/components/ui/embed-editor";
-import { DashboardPageHero } from "@/components/ui/dashboard-page-hero";
+import { StatusBanner, Readout, SaveBar } from "@/components/ui/kit";
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save";
-import { TicketIcon } from "lucide-react";
+import { TicketIcon, SendIcon } from "lucide-react";
 
 export default function TicketsPage({ params }: { params: Promise<{ guildId: string }> }) {
   const resolvedParams = use(params);
@@ -121,34 +121,28 @@ export default function TicketsPage({ params }: { params: Promise<{ guildId: str
   const hasCategory = Boolean(config.ticket_category_id);
   const supportRoleCount = (config.support_role_ids || []).length;
 
+  const ready = hasPanelChannel && hasCategory && supportRoleCount > 0;
+
   return (
-    <div className="glass-card flex flex-col gap-6 rounded-3xl p-4 sm:p-6">
-      <DashboardPageHero
+    <div className="flex flex-col gap-6 pb-28">
+      <StatusBanner
         icon={TicketIcon}
-        title="Ticket System"
-        subtitle="Configure your support panel, route tickets into categories, and control support team visibility."
-        stats={[
-          { label: "Panel Channel", value: hasPanelChannel ? "Configured" : "Missing" },
-          { label: "Ticket Category", value: hasCategory ? "Configured" : "Missing" },
-          { label: "Support Roles", value: supportRoleCount },
-          { label: "Open Tickets", value: openTicketCount },
-        ]}
-        actions={
-          <div className="flex items-center gap-3">
-            {lastSaved && !saving && (
-              <span className="text-xs text-green-400">
-                Saved {new Date().getTime() - lastSaved.getTime() < 10000 ? "just now" : "recently"}
-              </span>
-            )}
-            <Button variant="discord" onClick={handleRepostPanel} disabled={posting}>
-              {posting ? "Posting..." : "Re-post Panel"}
-            </Button>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Config"}
-            </Button>
-          </div>
-        }
-      />
+        active={ready}
+        title="Tickets"
+        description="A support panel members click to open a private channel with your team."
+        statusLabels={["Ready", "Setup incomplete"]}
+      >
+        <Readout label="Panel channel" value={hasPanelChannel ? "Set" : "Missing"} />
+        <Readout label="Ticket category" value={hasCategory ? "Set" : "Missing"} />
+        <Readout label="Support roles" value={supportRoleCount} />
+        <Readout label="Open tickets" value={openTicketCount} />
+      </StatusBanner>
+
+      <div className="flex justify-end">
+        <Button className="rounded-full" onClick={handleRepostPanel} disabled={posting}>
+          <SendIcon className="mr-1.5 h-4 w-4" /> {posting ? "Posting..." : "Re-post panel"}
+        </Button>
+      </div>
 
       <AdvancedEmbedEditor
         config={{
@@ -163,10 +157,10 @@ export default function TicketsPage({ params }: { params: Promise<{ guildId: str
           else updateConfig(`embed_${k}`, val);
         }}
       >
-        <div className="flex flex-col gap-4 border-b border-[#1E1F22] pb-6 mb-2">
+        <div className="mb-4 flex flex-col gap-4 rounded-2xl border border-white/[0.06] bg-card p-5 sm:p-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="mb-2 block text-sm font-medium text-discord-text-muted">Panel Channel</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Panel Channel</label>
               <ChannelSelect
                 guildId={guildId}
                 value={config.panel_channel_id?.toString() || ""}
@@ -176,7 +170,7 @@ export default function TicketsPage({ params }: { params: Promise<{ guildId: str
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-discord-text-muted">Ticket Category</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">Ticket Category</label>
               <ChannelSelect
                 guildId={guildId}
                 value={config.ticket_category_id?.toString() || ""}
@@ -189,7 +183,7 @@ export default function TicketsPage({ params }: { params: Promise<{ guildId: str
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-discord-text-muted">Support Roles</label>
+            <label className="mb-2 block text-sm font-medium text-foreground">Support Roles</label>
             <RoleMultiSelect
               guildId={guildId}
               value={(config.support_role_ids || []).map(String)}
@@ -199,12 +193,8 @@ export default function TicketsPage({ params }: { params: Promise<{ guildId: str
         </div>
       </AdvancedEmbedEditor>
 
-      <div className="rounded-xl border border-[#1E1F22] bg-[#2B2D31] p-6">
-        <h2 className="text-lg font-bold text-white mb-1">Live Status</h2>
-        <div className="text-discord-text-muted text-sm">
-          Active Open Tickets: <span className="font-bold text-discord-blurple">{openTicketCount}</span>
-        </div>
-      </div>
+
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={handleSave} />
     </div>
   );
 }

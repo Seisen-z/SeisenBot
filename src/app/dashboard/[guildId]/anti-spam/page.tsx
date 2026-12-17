@@ -92,12 +92,12 @@ export default function AntiSpamPage({ params }: { params: Promise<{ guildId: st
       .then((data) => {
         setConfig(normalizeConfig(data || {}));
         setLastLoadedAt(new Date());
+        setInitialLoadComplete(true);
       })
       .catch((err: any) => {
         setLoadError(toDashboardErrorState(err, "Failed to load Anti-Spam settings."));
         toast(err?.message || "Failed to load Anti-Spam settings", "error");
-      })
-      .finally(() => setInitialLoadComplete(true));
+      });
   }, [guildId, toast]);
 
   useEffect(() => {

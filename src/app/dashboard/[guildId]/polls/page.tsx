@@ -149,9 +149,9 @@ export default function PollsPage({ params }: { params: Promise<{ guildId: strin
 
         setDrafts(normalized);
         setActiveDraftKey(Object.keys(normalized)[0] || "");
+        setInitialLoadComplete(true);
       })
-      .catch(() => toast("Failed to load poll drafts", "error"))
-      .finally(() => setInitialLoadComplete(true));
+      .catch(() => toast("Failed to load poll drafts", "error"));
   }, [guildId, toast]);
 
   const persistDrafts = useCallback(async (nextDrafts: Record<string, PollDraft>) => {

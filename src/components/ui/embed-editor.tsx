@@ -44,10 +44,18 @@ function GameIdThumbnail({
     const id = gameId.trim();
     if (!id) { setStatus("idle"); onCoverChange(""); return; }
     setStatus("fetching");
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/roblox/thumbnail?universeId=${id}&type=cover`);
+        const res = await fetch(`/api/roblox/thumbnail?universeId=${encodeURIComponent(id)}&type=cover`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          if (!controller.signal.aborted) { onCoverChange(""); setStatus("err"); }
+          return;
+        }
         const data = await res.json();
+        if (controller.signal.aborted) return;
         const url = data?.imageUrl;
         if (url) {
           onCoverChange(url);
@@ -55,10 +63,13 @@ function GameIdThumbnail({
           setStatus("ok");
         } else { onCoverChange(""); setStatus("err"); }
       } catch {
-        setStatus("err");
+        if (!controller.signal.aborted) setStatus("err");
       }
     }, 600);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [gameId]);
 
   return (

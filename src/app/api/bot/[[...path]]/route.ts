@@ -91,14 +91,24 @@ function resolveBotApiBases(): string[] {
 }
 
 function buildTargetUrl(base: string, request: NextRequest, path: string[] | undefined) {
-  const suffix = (path || []).map((segment) => encodeURIComponent(segment)).join("/");
+  const segments = path || [];
+  for (const segment of segments) {
+    if (!segment || segment === "." || segment === ".." || segment.includes("/") || segment.includes("\\")) {
+      return null;
+    }
+  }
+  const suffix = segments.map((segment) => encodeURIComponent(segment)).join("/");
   const isBotPrefixed = suffix.startsWith("bot/") || suffix === "bot";
   const apiPath = suffix
     ? isBotPrefixed
       ? `/api/${suffix}`
       : `/api/bot/${suffix}`
     : "/api/bot";
-  return `${normalizeBase(base)}${apiPath}${request.nextUrl.search}`;
+  const resolved = new URL(`${normalizeBase(base)}${apiPath}${request.nextUrl.search}`);
+  if (!resolved.pathname.startsWith("/api/bot")) {
+    return null;
+  }
+  return resolved.toString();
 }
 
 function decodeCookieToken(value: string | undefined) {
@@ -122,12 +132,21 @@ function clearSessionCookies(response: NextResponse, secure: boolean) {
   response.cookies.set("user_id", "", cookieOptions);
 }
 
+const ALLOWED_FORWARD_HEADERS = new Set([
+  "accept",
+  "accept-language",
+  "content-type",
+  "if-none-match",
+  "if-modified-since",
+  "range",
+]);
+
 function buildForwardHeaders(request: NextRequest, sessionToken?: string) {
   const headers = new Headers();
 
   for (const [key, value] of request.headers.entries()) {
     const lower = key.toLowerCase();
-    if (lower === "host" || lower === "connection" || lower === "content-length") {
+    if (!ALLOWED_FORWARD_HEADERS.has(lower)) {
       continue;
     }
     headers.set(key, value);
@@ -140,20 +159,41 @@ function buildForwardHeaders(request: NextRequest, sessionToken?: string) {
   return headers;
 }
 
+function isPublicBotProxyPath(method: string, path: string[] | undefined): boolean {
+  if (method !== "GET" && method !== "HEAD") return false;
+  const segs = path || [];
+  // Allow public GET to uploaded image assets (e.g. /api/bot/assets/{guild_id}/{filename})
+  if (segs[0] === "assets" && segs.length === 3) return true;
+  if (segs[0] === "bot" && segs[1] === "assets" && segs.length === 4) return true;
+  return false;
+}
+
 async function proxyToBotApi(request: NextRequest, path: string[] | undefined) {
   const timeoutMs = resolveRequestTimeoutMs(path);
   const targetBases = resolveBotApiBases();
+
+  const cookieStore = await cookies();
+  const sessionFromCookie = decodeCookieToken(cookieStore.get("session_token")?.value);
+  if (!sessionFromCookie && !isPublicBotProxyPath(request.method, path)) {
+    return NextResponse.json({ detail: "Not authenticated" }, { status: 401 });
+  }
+
+  // Validate path segments up front before reading body or contacting upstream.
+  if (!buildTargetUrl(targetBases[0] || DEFAULT_BOT_API_BASE, request, path)) {
+    return NextResponse.json({ detail: "Invalid API path" }, { status: 400 });
+  }
+
   const body = ["GET", "HEAD"].includes(request.method)
     ? undefined
     : await request.arrayBuffer();
   const errors: Array<{ target: string; detail: string }> = [];
-
-  const cookieStore = await cookies();
-  const sessionFromCookie = decodeCookieToken(cookieStore.get("session_token")?.value);
   const forwardHeaders = buildForwardHeaders(request, sessionFromCookie);
 
   for (const base of targetBases) {
     const targetUrl = buildTargetUrl(base, request, path);
+    if (!targetUrl) {
+      return NextResponse.json({ detail: "Invalid API path" }, { status: 400 });
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -191,15 +231,11 @@ async function proxyToBotApi(request: NextRequest, path: string[] | undefined) {
     }
   }
 
-  const primaryError = errors[0];
+  console.error("[Bot API Proxy] All upstream targets failed:", errors);
   return NextResponse.json(
     {
       error: "BOT_API_UNAVAILABLE",
       message: "Bot API is currently unreachable.",
-      detail: primaryError?.detail || "Unknown proxy error",
-      target: primaryError?.target || targetBases[0] || DEFAULT_BOT_API_BASE,
-      timeout_ms: timeoutMs,
-      attempted_targets: targetBases,
     },
     { status: 503 },
   );

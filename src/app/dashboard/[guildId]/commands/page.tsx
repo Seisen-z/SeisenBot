@@ -294,9 +294,11 @@ export default function CommandAccessPage({ params }: { params: Promise<{ guildI
   // ── Data loading ────────────────────────────────────────────────────────────
   useEffect(() => {
     fetchApi(`/guilds/${guildId}/commands`)
-      .then((data) => setCommands(data?.commands || {}))
-      .catch(() => toast("Failed to load commands config", "error"))
-      .finally(() => setInitialLoadComplete(true));
+      .then((data) => {
+        setCommands(data?.commands || {});
+        setInitialLoadComplete(true);
+      })
+      .catch(() => toast("Failed to load commands config", "error"));
   }, [guildId, toast]);
 
   useEffect(() => {

@@ -31,11 +31,11 @@ export default function StickyMessagesPage({ params }: { params: Promise<{ guild
       .then((data) => {
         const d = data || {};
         setStickies(d);
+        setInitialLoadComplete(true);
         const keys = Object.keys(d);
         // no auto-open
       })
-      .catch(() => toast("Failed to load Sticky Messages", "error"))
-      .finally(() => setInitialLoadComplete(true));
+      .catch(() => toast("Failed to load Sticky Messages", "error"));
   }, [guildId, toast]);
 
   const persistStickies = useCallback(async (nextStickies: Stickies) => {

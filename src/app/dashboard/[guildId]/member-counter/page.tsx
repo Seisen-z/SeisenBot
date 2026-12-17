@@ -103,12 +103,12 @@ export default function MemberCounterPage({ params }: { params: Promise<{ guildI
       .then((data) => {
         setConfig(normalizeCounterConfig(data));
         setLastLoadedAt(new Date());
+        setInitialLoadComplete(true);
       })
       .catch((err: any) => {
         setLoadError(toDashboardErrorState(err, "Failed to load member counter config."));
         toast(err?.message || "Failed to load member counter config", "error");
-      })
-      .finally(() => setInitialLoadComplete(true));
+      });
   }, [guildId, toast]);
 
   useEffect(() => {

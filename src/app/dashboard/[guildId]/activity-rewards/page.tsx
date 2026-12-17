@@ -70,9 +70,21 @@ function milestoneDays(n: number, c: ActivityRewardsConfig): number | null {
   return null;
 }
 
+function gcd(a: number, b: number): number {
+  let x = Math.abs(Math.floor(a));
+  let y = Math.abs(Math.floor(b));
+  while (y !== 0) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return Math.max(1, x);
+}
+
 function milestoneTrack(c: ActivityRewardsConfig, count = 8): { at: number; days: number; big: boolean }[] {
   const out: { at: number; days: number; big: boolean }[] = [];
-  const step = Math.max(1, Math.min(c.small_every || 1, c.big_every > 0 ? c.big_every : c.small_every || 1));
+  const smallEvery = Math.max(1, c.small_every || 1);
+  const step = c.big_every > 0 ? gcd(smallEvery, c.big_every) : smallEvery;
   for (let n = step; out.length < count && n < 1_000_000; n += step) {
     const d = milestoneDays(n, c);
     if (d) out.push({ at: n, days: d, big: c.big_every > 0 && n % c.big_every === 0 });
@@ -90,6 +102,7 @@ export default function ActivityRewardsPage({ params }: { params: Promise<{ guil
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [testingLogging, setTestingLogging] = useState(false);
   const [config, setConfig] = useState<ActivityRewardsConfig>(DEFAULT_CONFIG);
   const [status, setStatus] = useState<ActivityRewardsStatus>({
@@ -101,13 +114,33 @@ export default function ActivityRewardsPage({ params }: { params: Promise<{ guil
   const [currentUserId, setCurrentUserId] = useState("");
   const [actionBusy, setActionBusy] = useState("");
 
+  const loadStatusAndLeaderboard = async (silent = false) => {
+    try {
+      const [st, lb] = await Promise.all([
+        fetchApi(`/guilds/${guildId}/activity_rewards/status`),
+        fetchApi(`/guilds/${guildId}/activity_rewards/leaderboard?limit=10`),
+      ]);
+      setStatus({
+        tracked_users: Number(st?.tracked_users || 0),
+        eligible_users: Number(st?.eligible_users || 0),
+        last_draw_at: st?.last_draw_at || null,
+        next_draw_at: st?.next_draw_at || null,
+        recent: Array.isArray(st?.recent) ? st.recent : [],
+        claim_status_counts: st?.claim_status_counts && typeof st.claim_status_counts === "object" ? st.claim_status_counts : {},
+      });
+      setLeaderboard(Array.isArray(lb?.items) ? lb.items : []);
+    } catch (err: any) {
+      if (!silent) toast(`Failed to load activity rewards status: ${err?.message || "Unknown error"}`, "error");
+    }
+  };
+
   const loadAll = async (silent = false) => {
     try {
-      const [cfg, st] = await Promise.all([
+      const [cfg, st, lb] = await Promise.all([
         fetchApi(`/guilds/${guildId}/activity_rewards`),
         fetchApi(`/guilds/${guildId}/activity_rewards/status`),
+        fetchApi(`/guilds/${guildId}/activity_rewards/leaderboard?limit=10`),
       ]);
-      const lb = await fetchApi(`/guilds/${guildId}/activity_rewards/leaderboard?limit=10`);
       setConfig({
         ...DEFAULT_CONFIG,
         ...cfg,
@@ -144,7 +177,7 @@ export default function ActivityRewardsPage({ params }: { params: Promise<{ guil
 
   useEffect(() => {
     loadAll(true);
-    const timer = window.setInterval(() => loadAll(true), 20000);
+    const timer = window.setInterval(() => loadStatusAndLeaderboard(true), 20000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guildId]);
@@ -164,6 +197,7 @@ export default function ActivityRewardsPage({ params }: { params: Promise<{ guil
         body: JSON.stringify(next),
       });
       setConfig(next);
+      setLastSaved(new Date());
       toast("Activity rewards settings saved.");
       await loadAll(true);
     } catch (err: any) {
@@ -370,7 +404,7 @@ export default function ActivityRewardsPage({ params }: { params: Promise<{ guil
         </div>
       )}
 
-      <SaveBar saving={saving} lastSaved={null} onSave={saveConfig} />
+      <SaveBar saving={saving} lastSaved={lastSaved} onSave={saveConfig} />
     </div>
   );
 }

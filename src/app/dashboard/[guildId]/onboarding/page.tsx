@@ -89,7 +89,7 @@ const DEFAULT_CONFIG: OnboardingConfig = {
     },
   ],
   welcome_dynamic_images: [],
-  send_welcome_on_join: false,
+  send_welcome_on_join: true,
 
   join_guard_enabled: false,
   min_account_age_days: 0,
@@ -160,6 +160,7 @@ export default function OnboardingPage({ params }: { params: Promise<{ guildId: 
     const urlFields = [
       nextConfig.welcome_embed_thumbnail,
       nextConfig.welcome_embed_image,
+      ...(nextConfig.welcome_messages || []).flatMap((m) => [m.embed_thumbnail, m.embed_image]),
     ];
     const badUrl = urlFields.find((value) => {
       const text = String(value || "").trim();
@@ -169,7 +170,10 @@ export default function OnboardingPage({ params }: { params: Promise<{ guildId: 
       return "Embed image/thumbnail URLs must start with http:// or https://";
     }
 
-    const colorFields = [nextConfig.welcome_embed_color];
+    const colorFields = [
+      nextConfig.welcome_embed_color,
+      ...(nextConfig.welcome_messages || []).map((m) => m.embed_color),
+    ];
     const badColor = colorFields.find((value) => {
       const text = String(value || "").trim();
       if (!text) return false;
@@ -193,12 +197,12 @@ export default function OnboardingPage({ params }: { params: Promise<{ guildId: 
         setLastPersistedConfig(normalized);
         setLastLoadedAt(new Date());
         setSaveSummary(null);
+        setInitialLoadComplete(true);
       })
       .catch((err: any) => {
         setLoadError(toDashboardErrorState(err, "Failed to load onboarding settings."));
         toast(err?.message || "Failed to load onboarding settings", "error");
-      })
-      .finally(() => setInitialLoadComplete(true));
+      });
   }, [guildId, toast]);
 
   useEffect(() => {
@@ -206,6 +210,10 @@ export default function OnboardingPage({ params }: { params: Promise<{ guildId: 
   }, [loadConfig]);
 
   const persistConfig = useCallback(async (nextConfig: OnboardingConfig) => {
+    const validationError = validateBeforeSave(nextConfig);
+    if (validationError) {
+      throw new Error(validationError);
+    }
     const sanitizedWelcomeGroups = (nextConfig.welcome_message_groups || []).map((group) => ({
       id: String(group.id || ""),
       name: String(group.name || "Group"),
@@ -246,6 +254,7 @@ export default function OnboardingPage({ params }: { params: Promise<{ guildId: 
         image_url: String(layer.image_url || ""),
         color: String(layer.color || "#FFFFFF"),
         font_weight: layer.font_weight === "bold" ? "bold" : "normal",
+        font_style: layer.font_style === "italic" ? "italic" : "normal",
         text_align:
           layer.text_align === "center" || layer.text_align === "right"
             ? layer.text_align
@@ -261,6 +270,11 @@ export default function OnboardingPage({ params }: { params: Promise<{ guildId: 
         font_size: Math.max(8, Number(layer.font_size || 20)),
         opacity: Math.min(100, Math.max(0, Number(layer.opacity ?? 100))),
         radius: Math.max(0, Number(layer.radius || 0)),
+        ...(layer.border_width !== undefined ? { border_width: Math.max(0, Number(layer.border_width)) } : {}),
+        ...(layer.border_color !== undefined ? { border_color: String(layer.border_color) } : {}),
+        ...(layer.background_color !== undefined ? { background_color: String(layer.background_color) } : {}),
+        ...(layer.background_opacity !== undefined ? { background_opacity: Math.min(100, Math.max(0, Number(layer.background_opacity))) } : {}),
+        ...(layer.border_opacity !== undefined ? { border_opacity: Math.min(100, Math.max(0, Number(layer.border_opacity))) } : {}),
       })),
     }));
 
@@ -401,7 +415,13 @@ export default function OnboardingPage({ params }: { params: Promise<{ guildId: 
         groups={config.welcome_message_groups}
         messages={config.welcome_messages}
         dynamicImages={config.welcome_dynamic_images}
-        onWelcomeEnabledChange={(value) => updateConfig("welcome_enabled", value)}
+        onWelcomeEnabledChange={(value) => {
+          setConfig((prev) => ({
+            ...prev,
+            welcome_enabled: value,
+            send_welcome_on_join: value ? true : prev.send_welcome_on_join,
+          }));
+        }}
         onWelcomeChannelChange={(value) => updateConfig("welcome_channel_id", value)}
         onSendOnJoinChange={(value) => updateConfig("send_welcome_on_join", value)}
         onGroupsChange={(value) => updateConfig("welcome_message_groups", value)}

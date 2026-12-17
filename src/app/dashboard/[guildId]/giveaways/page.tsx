@@ -213,9 +213,9 @@ export default function GiveawaysPage({ params }: { params: Promise<{ guildId: s
 
         setDrafts(normalized);
         setActiveDraftKey(Object.keys(normalized)[0] || DEFAULT_DRAFT.name);
+        setInitialLoadComplete(true);
       })
-      .catch(() => toast("Failed to load giveaway drafts", "error"))
-      .finally(() => setInitialLoadComplete(true));
+      .catch(() => toast("Failed to load giveaway drafts", "error"));
   }, [guildId, toast]);
 
   const persistDrafts = useCallback(async (nextDrafts: Record<string, GiveawayDraft>) => {

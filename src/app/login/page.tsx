@@ -3,19 +3,23 @@ const ERROR_MESSAGES: Record<string, string> = {
   no_code: "Discord did not return an authorization code. Please try signing in again.",
   auth_failed: "Discord authentication failed. Your session may have expired.",
   no_session: "Session setup was interrupted. Please log in again.",
+  invalid_state: "Your login request expired or was invalid. Please try again.",
+  session_handoff_expired: "Your login session handoff expired. Please sign in again.",
 };
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; msg?: string; next?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
   const resolvedParams = await searchParams;
-  const baseError = resolvedParams.error ? ERROR_MESSAGES[resolvedParams.error] ?? "Unable to log you in right now." : null;
-  const errorText = resolvedParams.msg ? `${baseError || "Login failed"}: ${resolvedParams.msg}` : baseError;
-  const nextPath = typeof resolvedParams.next === "string" && resolvedParams.next.startsWith("/")
-    ? resolvedParams.next
-    : undefined;
+  const errorText = resolvedParams.error ? ERROR_MESSAGES[resolvedParams.error] ?? "Unable to log you in right now." : null;
+  const nextPath =
+    typeof resolvedParams.next === "string" &&
+    resolvedParams.next.startsWith("/") &&
+    !resolvedParams.next.startsWith("//")
+      ? resolvedParams.next
+      : undefined;
   const loginHref = nextPath
     ? `/api/auth/discord/login?next=${encodeURIComponent(nextPath)}`
     : "/api/auth/discord/login";

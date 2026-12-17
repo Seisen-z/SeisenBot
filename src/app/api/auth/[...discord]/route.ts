@@ -8,8 +8,11 @@ const STATE_COOKIE = "discord_oauth_state";
 const STATE_TTL = 600;
 
 function cookieOptions(req: NextRequest) {
-  return { path: "/", httpOnly: true, sameSite: "lax" as const,
-    secure: req.nextUrl.protocol === "https:" };
+  const isSecure =
+    process.env.NODE_ENV === "production" ||
+    req.nextUrl.protocol === "https:" ||
+    req.headers.get("x-forwarded-proto") === "https";
+  return { path: "/", httpOnly: true, sameSite: "lax" as const, secure: isSecure };
 }
 
 function normalizeNextPath(raw?: string | null) {
@@ -49,7 +52,10 @@ function finishCallback(req: NextRequest, path: string) {
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ discord: string[] }> }) {
   const { discord } = await params;
-  const action = discord[discord.length - 1];
+  if (discord.length !== 2 || discord[0] !== "discord") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  const action = discord[1];
   if (action === "login") {
     const state = randomBytes(32).toString("hex");
     const next = normalizeNextPath(req.nextUrl.searchParams.get("next"));

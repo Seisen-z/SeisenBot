@@ -84,13 +84,13 @@ export default function AutoReplyPage({ params }: { params: Promise<{ guildId: s
           return rule;
         });
         setRules(r);
+        setInitialLoadComplete(true);
         // no auto-open: user picks a card
       })
       .catch((err: any) => {
         setLoadError(toDashboardErrorState(err, "Failed to load Auto Replies."));
         toast(err?.message || "Failed to load Auto Replies", "error");
-      })
-      .finally(() => setInitialLoadComplete(true));
+      });
   }, [guildId, toast]);
 
   useEffect(() => {

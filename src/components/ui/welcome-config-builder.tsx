@@ -60,6 +60,11 @@ export interface WelcomeDynamicImageLayer {
   font_size: number;
   opacity: number;
   radius: number;
+  border_width?: number;
+  border_color?: string;
+  background_color?: string;
+  background_opacity?: number;
+  border_opacity?: number;
 }
 
 export interface WelcomeDynamicImage {
@@ -465,6 +470,11 @@ export function normalizeWelcomeDynamicImages(raw: unknown): WelcomeDynamicImage
         font_size: clampNumber(layer.font_size, 22, 8, 160),
         opacity: clampNumber(layer.opacity, 100, 0, 100),
         radius: clampNumber(layer.radius, 18, 0, 3000),
+        ...(layer.border_width !== undefined ? { border_width: clampNumber(layer.border_width, 0, 0, 64) } : {}),
+        ...(layer.border_color !== undefined ? { border_color: toStringValue(layer.border_color, "#FFFFFF") } : {}),
+        ...(layer.background_color !== undefined ? { background_color: toStringValue(layer.background_color, "#0B1420") } : {}),
+        ...(layer.background_opacity !== undefined ? { background_opacity: clampNumber(layer.background_opacity, 0, 0, 100) } : {}),
+        ...(layer.border_opacity !== undefined ? { border_opacity: clampNumber(layer.border_opacity, 0, 0, 100) } : {}),
       });
     }
 

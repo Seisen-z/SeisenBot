@@ -235,9 +235,9 @@ function SetupTab({ guildId }: { guildId: string }) {
             },
           });
         }
+        setLoaded(true);
       })
-      .catch(() => {})
-      .finally(() => setLoaded(true));
+      .catch(() => {});
   }, [guildId]);
 
   const set = (k: keyof PanelConfig, v: string) => setConfig((p) => ({ ...p, [k]: v }));

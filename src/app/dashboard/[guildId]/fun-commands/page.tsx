@@ -122,9 +122,9 @@ export default function FunCommandsPage({ params }: { params: Promise<{ guildId:
           quotes: [],
           hello_greetings: []
         });
+        setInitialLoadComplete(true);
       })
-      .catch((err) => toast("Failed to load Fun Commands", "error"))
-      .finally(() => setInitialLoadComplete(true));
+      .catch((err) => toast("Failed to load Fun Commands", "error"));
   }, [guildId, toast]);
 
   const persistConfig = useCallback(async (nextConfig: FunConfig) => {

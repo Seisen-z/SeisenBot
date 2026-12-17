@@ -22,10 +22,13 @@ export default function TicketsPage({ params }: { params: Promise<{ guildId: str
   const [initialLoadComplete, setInitialLoadComplete] = useState(false);
 
   useEffect(() => {
+    setInitialLoadComplete(false);
     fetchApi(`/guilds/${guildId}/tickets`)
-      .then((data) => setConfig(data || { support_role_ids: [] }))
-      .catch(() => toast("Failed to load Tickets config", "error"))
-      .finally(() => setInitialLoadComplete(true));
+      .then((data) => {
+        setConfig(data || { support_role_ids: [] });
+        setInitialLoadComplete(true);
+      })
+      .catch(() => toast("Failed to load Tickets config", "error"));
   }, [guildId, toast]);
 
   const persistConfig = useCallback(async (nextConfig: any) => {
@@ -76,20 +79,7 @@ export default function TicketsPage({ params }: { params: Promise<{ guildId: str
     setPosting(true);
     try {
       // Auto-save config first so the bot reads the latest embed settings
-      await fetchApi(`/guilds/${guildId}/tickets`, undefined, {
-        method: "PUT",
-        body: JSON.stringify({
-          ...config,
-          support_role_ids: (config.support_role_ids || []).map(String),
-          panel_channel_id: config.panel_channel_id || null,
-          ticket_category_id: config.ticket_category_id || null,
-          embed_title: config.embed_title !== undefined && config.embed_title !== null ? config.embed_title : "",
-          embed_description: config.embed_description !== undefined && config.embed_description !== null ? config.embed_description : "",
-          embed_color: config.embed_color !== undefined && config.embed_color !== null ? config.embed_color : null,
-          embed_thumbnail: config.embed_thumbnail !== undefined && config.embed_thumbnail !== null ? config.embed_thumbnail : null,
-          embed_footer: config.embed_footer !== undefined && config.embed_footer !== null ? config.embed_footer : null,
-        }),
-      });
+      await persistConfig(config);
 
       // Now trigger the panel post, passing embed config directly so bot uses it
       await fetchApi('/trigger/ticket', undefined, {
@@ -115,7 +105,7 @@ export default function TicketsPage({ params }: { params: Promise<{ guildId: str
   };
 
 
-  const updateConfig = (key: string, val: any) => setConfig({ ...config, [key]: val });
+  const updateConfig = (key: string, val: any) => setConfig((prev: any) => ({ ...prev, [key]: val }));
   const openTicketCount = Object.keys(config.open_tickets || {}).length;
   const hasPanelChannel = Boolean(config.panel_channel_id);
   const hasCategory = Boolean(config.ticket_category_id);

@@ -12,7 +12,39 @@ export const dynamic = "force-dynamic";
 
 // Keep short-lived response data during navigation and render bursts.
 const HOME_CACHE_TTL_MS = 20_000;
-const _profileCache = new Map<string, { user: any; guilds: any[]; expiresAt: number }>();
+const HOME_CACHE_MAX_ENTRIES = 200;
+const _profileCache = new Map<
+  string,
+  {
+    user: any;
+    guilds: any[];
+    botGuildIds: string[];
+    botGuildLookupAvailable: boolean;
+    expiresAt: number;
+  }
+>();
+
+function setProfileCache(
+  key: string,
+  entry: {
+    user: any;
+    guilds: any[];
+    botGuildIds: string[];
+    botGuildLookupAvailable: boolean;
+    expiresAt: number;
+  },
+) {
+  const now = Date.now();
+  for (const [k, v] of _profileCache.entries()) {
+    if (v.expiresAt <= now) _profileCache.delete(k);
+  }
+  while (_profileCache.size >= HOME_CACHE_MAX_ENTRIES) {
+    const oldestKey = _profileCache.keys().next().value;
+    if (!oldestKey) break;
+    _profileCache.delete(oldestKey);
+  }
+  _profileCache.set(key, entry);
+}
 
 function tokenCacheKey(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -76,6 +108,8 @@ export default async function HomePage() {
   if (cachedProfile && cachedProfile.expiresAt > now) {
     user = cachedProfile.user;
     guilds = cachedProfile.guilds;
+    botGuildIds = new Set(cachedProfile.botGuildIds);
+    botGuildLookupAvailable = cachedProfile.botGuildLookupAvailable;
   } else {
     try {
       const [resUser, resDashboardGuilds] = await Promise.all([
@@ -127,15 +161,25 @@ export default async function HomePage() {
       }
 
       if (resUser.ok && guilds.length > 0) {
-        _profileCache.set(cacheKey, { user, guilds, expiresAt: now + HOME_CACHE_TTL_MS });
+        setProfileCache(cacheKey, {
+          user,
+          guilds,
+          botGuildIds: Array.from(botGuildIds),
+          botGuildLookupAvailable,
+          expiresAt: now + HOME_CACHE_TTL_MS,
+        });
       } else if (!requiresReauth && cachedProfile) {
         user = cachedProfile.user;
         guilds = cachedProfile.guilds;
+        botGuildIds = new Set(cachedProfile.botGuildIds);
+        botGuildLookupAvailable = cachedProfile.botGuildLookupAvailable;
       }
     } catch {
       if (cachedProfile) {
         user = cachedProfile.user;
         guilds = cachedProfile.guilds;
+        botGuildIds = new Set(cachedProfile.botGuildIds);
+        botGuildLookupAvailable = cachedProfile.botGuildLookupAvailable;
       }
     }
   }
@@ -148,11 +192,15 @@ export default async function HomePage() {
     if (g.owner) return true;
 
     const permissionValue = g.permissions ?? g.permissions_new ?? "0";
-    const perms = BigInt(permissionValue);
-    return (
-      (perms & BigInt(0x8)) === BigInt(0x8) ||
-      (perms & BigInt(0x20)) === BigInt(0x20)
-    );
+    try {
+      const perms = BigInt(permissionValue);
+      return (
+        (perms & BigInt(0x8)) === BigInt(0x8) ||
+        (perms & BigInt(0x20)) === BigInt(0x20)
+      );
+    } catch {
+      return false;
+    }
   });
 
   const sortedGuilds = [...adminGuilds].sort(

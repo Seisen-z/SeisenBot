@@ -34,9 +34,9 @@ export default function AIHelpPage({ params }: { params: Promise<{ guildId: stri
     fetchApi("/ai_help")
       .then((data) => {
         setConfig(data || {});
+        setInitialLoadComplete(true);
       })
-      .catch((err) => toast("Failed to load AI Help Config", "error"))
-      .finally(() => setInitialLoadComplete(true));
+      .catch((err) => toast("Failed to load AI Help Config", "error"));
     
     // Load available models
     fetchApi("/ai_help/models")

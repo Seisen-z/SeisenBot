@@ -211,12 +211,12 @@ export default function AutoModPage({ params }: { params: Promise<{ guildId: str
       .then((data) => {
         setConfig(normalizeConfig(data || {}));
         setLastLoadedAt(new Date());
+        setInitialLoadComplete(true);
       })
       .catch((err: any) => {
         setLoadError(toDashboardErrorState(err, "Failed to load Auto-Mod settings."));
         toast(err?.message || "Failed to load Auto-Mod settings", "error");
-      })
-      .finally(() => setInitialLoadComplete(true));
+      });
   }, [guildId, toast]);
 
   useEffect(() => {

@@ -141,12 +141,12 @@ export default function PingProtectionPage({ params }: { params: Promise<{ guild
       .then((data) => {
         setConfig(normalizeConfig(data || {}));
         setLastLoadedAt(new Date());
+        setInitialLoadComplete(true);
       })
       .catch((err: any) => {
         setLoadError(toDashboardErrorState(err, "Failed to load Ping Protection settings."));
         toast(err?.message || "Failed to load Ping Protection settings", "error");
-      })
-      .finally(() => setInitialLoadComplete(true));
+      });
   }, [guildId, toast]);
 
   useEffect(() => {

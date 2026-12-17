@@ -48,49 +48,46 @@ export default function ClientLayout({
   }, [pathname]);
 
   useEffect(() => {
+    if (isPublicPath) {
+      setAuthChecked(true);
+      return;
+    }
     let cancelled = false;
     (async () => {
-      console.log(`[DevTools Auth] Checking session at ${pathname} (isPublic: ${isPublicPath})`);
       try {
         const res = await fetch('/api/auth/me', { cache: 'no-store', credentials: 'include' });
-        console.log(`[DevTools Auth] GET /api/auth/me response status: ${res.status}`);
-        
+
         if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          console.error(`[DevTools Auth ERROR] /api/auth/me failed with status ${res.status}:`, errData);
           if (!cancelled) {
-            setIsAuthenticated(false);
-            setAuthUser(null);
-            setAuthChecked(true);
-            if (!isPublicPath) {
-              console.warn(`[DevTools Auth Redirect] Protected route (${pathname}) unauthenticated. Redirecting to /login`);
+            if (res.status === 401) {
+              setIsAuthenticated(false);
+              setAuthUser(null);
+              setAuthChecked(true);
               router.replace('/login');
+            } else {
+              // Transient 5xx/429 upstream error: don't kick already-signed-in users to /login.
+              setAuthChecked(true);
             }
           }
           return;
         }
 
         const data = await res.json().catch(() => null);
-        console.log('[DevTools Auth Success] Current User:', data);
-
         if (!cancelled) {
           const hasUser = Boolean(data?.id);
           setIsAuthenticated(hasUser);
           setAuthUser(hasUser ? data : null);
           setAuthChecked(true);
 
-          if (!hasUser && !isPublicPath) {
-            console.warn(`[DevTools Auth Redirect] Missing user ID on protected route (${pathname}). Redirecting to /login`);
+          if (!hasUser) {
             router.replace('/login');
           }
         }
-      } catch (err) {
-        console.error('[DevTools Auth EXCEPTION] Failed to verify session:', err);
+      } catch {
         if (!cancelled) {
-          setIsAuthenticated(false);
-          setAuthUser(null);
+          // Network blip: avoid force-logging out if already authenticated.
           setAuthChecked(true);
-          if (!isPublicPath) {
+          if (!isAuthenticated) {
             router.replace('/login');
           }
         }
@@ -100,7 +97,7 @@ export default function ClientLayout({
     return () => {
       cancelled = true;
     };
-  }, [isPublicPath, pathname, router]);
+  }, [isPublicPath, router]);
 
   useEffect(() => {
     if (!guildId || !isAuthenticated || isPublicPath) {
@@ -110,14 +107,9 @@ export default function ClientLayout({
 
     let cancelled = false;
     (async () => {
-      console.log(`[DevTools Guild Access] Checking permission for Guild ID: ${guildId}`);
       try {
         const res = await fetch('/api/bot/dashboard-guilds', { cache: 'no-store', credentials: 'include' });
-        console.log(`[DevTools Guild Access] GET /api/bot/dashboard-guilds status: ${res.status}`);
-
         if (!res.ok) {
-          const errText = await res.text().catch(() => '');
-          console.error(`[DevTools Guild Access ERROR] /api/bot/dashboard-guilds failed (${res.status}):`, errText);
           if (!cancelled) setHasGuildAccess(null);
           return;
         }
@@ -125,32 +117,32 @@ export default function ClientLayout({
         const data = (await res.json().catch(() => null)) as { guilds?: Array<{ id: string; owner?: boolean; permissions?: string; permissions_new?: string }> } | null;
         const guilds = data?.guilds;
         if (!Array.isArray(guilds) || cancelled) {
-          console.error('[DevTools Guild Access ERROR] Invalid guilds response structure:', data);
           return;
         }
 
         const target = guilds.find((guild) => String(guild.id) === String(guildId));
         if (!target) {
-          console.warn(`[DevTools Guild Access Denied] Guild ${guildId} not found in manageable guilds list.`);
           setHasGuildAccess(false);
           return;
         }
 
         if (target.owner) {
-          console.log(`[DevTools Guild Access Granted] User is Owner of guild ${guildId}`);
           setHasGuildAccess(true);
           return;
         }
 
         const permissionValue = String(target.permissions ?? target.permissions_new ?? '0');
-        const perms = BigInt(permissionValue);
-        const hasManageOrAdmin =
-          (perms & BigInt(0x8)) === BigInt(0x8) || (perms & BigInt(0x20)) === BigInt(0x20);
+        let hasManageOrAdmin = false;
+        try {
+          const perms = BigInt(permissionValue);
+          hasManageOrAdmin =
+            (perms & BigInt(0x8)) === BigInt(0x8) || (perms & BigInt(0x20)) === BigInt(0x20);
+        } catch {
+          hasManageOrAdmin = false;
+        }
 
-        console.log(`[DevTools Guild Access Result] Guild ${guildId} Admin/Manage access: ${hasManageOrAdmin}`);
         setHasGuildAccess(hasManageOrAdmin);
-      } catch (err) {
-        console.error('[DevTools Guild Access EXCEPTION] Failed to verify guild access:', err);
+      } catch {
         if (!cancelled) setHasGuildAccess(null);
       }
     })();
@@ -182,7 +174,12 @@ export default function ClientLayout({
           <a href="/" className="underline">Back to servers</a>
         </div>
       )}
-      <div className={cn(readOnlyMode && 'pointer-events-none select-text opacity-75')}>{children}</div>
+      <div
+        className={cn(readOnlyMode && 'pointer-events-none select-text opacity-75')}
+        inert={readOnlyMode ? true : undefined}
+      >
+        {children}
+      </div>
     </>
   );
 

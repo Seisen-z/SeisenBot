@@ -74,7 +74,7 @@ export default function BoostRewardsPage({ params }: { params: Promise<{ guildId
   };
 
   const updateConfig = (key: string, val: any) => {
-    setConfig({ ...config, [key]: val });
+    setConfig((prev: any) => ({ ...prev, [key]: val }));
   };
   const hasLogChannel = Boolean(config.channel_id);
   const hasCategory = Boolean(config.category_id);

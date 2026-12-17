@@ -20,9 +20,11 @@ export default function VouchSystemPage({ params }: { params: Promise<{ guildId:
 
   useEffect(() => {
     fetchApi(`/guilds/${guildId}/vouch`)
-      .then((data) => setConfig(data || { channel_id: null }))
-      .catch(() => toast("Failed to load vouch config", "error"))
-      .finally(() => setInitialLoadComplete(true));
+      .then((data) => {
+        setConfig(data || { channel_id: null });
+        setInitialLoadComplete(true);
+      })
+      .catch(() => toast("Failed to load vouch config", "error"));
   }, [guildId, toast]);
 
   const persistConfig = useCallback(async (nextConfig: any) => {

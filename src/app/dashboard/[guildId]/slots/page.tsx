@@ -55,9 +55,11 @@ export default function SlotsPage({ params }: { params: Promise<{ guildId: strin
 
   useEffect(() => {
     fetchApi(`/guilds/${guildId}/slots`)
-      .then((d) => setConfig({ ...DEFAULTS, ...(d || {}) }))
-      .catch(() => toast("Failed to load key machine settings", "error"))
-      .finally(() => setLoaded(true));
+      .then((d) => {
+        setConfig({ ...DEFAULTS, ...(d || {}) });
+        setLoaded(true);
+      })
+      .catch(() => toast("Failed to load key machine settings", "error"));
     loadStats();
   }, [guildId, toast, loadStats]);
 

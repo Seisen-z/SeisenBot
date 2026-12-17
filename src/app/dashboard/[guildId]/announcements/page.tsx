@@ -198,7 +198,11 @@ export default function AnnouncementsPage({ params }: { params: Promise<{ guildI
     try {
       const raw = await fetchApi(`/guilds/${guildId}/announcements`, undefined, { signal });
       if (signal?.aborted) return;
-      const data = raw || {};
+      const rawMap = raw && typeof raw === "object" ? raw : {};
+      const data: Record<string, AnnouncementDraft> = {};
+      for (const [k, v] of Object.entries(rawMap)) {
+        data[k] = normalizeDraft(k, v);
+      }
       setDrafts(data);
       setInitialLoaded(true);
       const keys = Object.keys(data);
@@ -376,9 +380,8 @@ export default function AnnouncementsPage({ params }: { params: Promise<{ guildI
           body: JSON.stringify({ new_name: newKey }),
         });
         const nextDrafts = { ...drafts };
-        const row = nextDrafts[oldKey];
+        const row = { ...nextDrafts[oldKey], name: trimmed };
         delete nextDrafts[oldKey];
-        row.name = trimmed;
         nextDrafts[newKey] = row;
         setDrafts(nextDrafts);
         if (activeKey === oldKey) setActiveKey(newKey);
@@ -388,6 +391,11 @@ export default function AnnouncementsPage({ params }: { params: Promise<{ guildI
       }
     } else if (promptState.actionType === "delete_draft" && promptState.targetKey) {
       const keyToDelete = promptState.targetKey;
+      const expectedName = drafts[keyToDelete]?.name || keyToDelete.split("/").slice(1).join("/") || keyToDelete;
+      if (trimmed !== expectedName) {
+        toast(`Type "${expectedName}" exactly to confirm deletion.`, "error");
+        return;
+      }
       try {
         await fetchApi(`/guilds/${guildId}/announcements/${encodeURIComponent(keyToDelete)}`, undefined, {
           method: "DELETE",
@@ -485,7 +493,7 @@ export default function AnnouncementsPage({ params }: { params: Promise<{ guildI
         menu: [
           { label: "Duplicate", onClick: () => openDuplicate(key) },
           { label: "Rename", onClick: () => setPromptState({ open: true, title: "Rename", label: "New name", defaultValue: name, targetKey: key, actionType: "rename_draft" }) },
-          { label: "Delete", danger: true, onClick: () => setPromptState({ open: true, title: "Delete announcement", label: `Type "${name}" to confirm:`, defaultValue: name, targetKey: key, actionType: "delete_draft" }) },
+          { label: "Delete", danger: true, onClick: () => setPromptState({ open: true, title: "Delete announcement", label: `Type "${name}" to confirm:`, defaultValue: "", targetKey: key, actionType: "delete_draft" }) },
         ],
       };
     }),
@@ -688,7 +696,7 @@ export default function AnnouncementsPage({ params }: { params: Promise<{ guildI
 
                   <div className="flex justify-end">
                     <Button variant="ghost" size="sm" className="text-rose-400 hover:bg-rose-500/10 hover:text-rose-300"
-                      onClick={() => setPromptState({ open: true, title: "Delete announcement", label: `Type "${activeDraft.name}" to confirm:`, defaultValue: activeDraft.name, targetKey: activeKey, actionType: "delete_draft" })}>
+                      onClick={() => setPromptState({ open: true, title: "Delete announcement", label: `Type "${activeDraft.name}" to confirm:`, defaultValue: "", targetKey: activeKey, actionType: "delete_draft" })}>
                       <Trash2Icon className="h-3.5 w-3.5" /> Delete this announcement
                     </Button>
                   </div>

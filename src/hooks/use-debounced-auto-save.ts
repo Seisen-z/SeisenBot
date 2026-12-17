@@ -28,6 +28,8 @@ export function useDebouncedAutoSave<T>({
   const onErrorRef = useRef(onError);
   const latestValueRef = useRef(value);
   const committedValueRef = useRef(value);
+  const timeoutRef = useRef<number | null>(null);
+  const saveSeqRef = useRef(0);
 
   latestValueRef.current = value;
 
@@ -41,6 +43,10 @@ export function useDebouncedAutoSave<T>({
 
   useEffect(() => {
     if (contextRef.current !== contextKey) {
+      if (timeoutRef.current !== null) {
+        window.clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
       contextRef.current = contextKey;
       isFirstRunRef.current = true;
       setIsSaving(false);
@@ -49,12 +55,17 @@ export function useDebouncedAutoSave<T>({
   }, [contextKey]);
 
   const triggerSaveNow = async () => {
+    if (timeoutRef.current !== null) {
+      window.clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    const seq = ++saveSeqRef.current;
     setIsSaving(true);
     const snapshot = latestValueRef.current;
     const saveContext = contextRef.current;
     try {
       await onSaveRef.current(snapshot);
-      if (contextRef.current === saveContext) {
+      if (contextRef.current === saveContext && saveSeqRef.current === seq) {
         committedValueRef.current = snapshot;
         setLastSaved(new Date());
       }
@@ -62,12 +73,21 @@ export function useDebouncedAutoSave<T>({
       if (onErrorRef.current) onErrorRef.current(error);
       throw error;
     } finally {
-      setIsSaving(false);
+      if (saveSeqRef.current === seq) {
+        setIsSaving(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      if (timeoutRef.current !== null) {
+        window.clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+      setIsSaving(false);
+      return;
+    }
 
     if (isFirstRunRef.current) {
       isFirstRunRef.current = false;
@@ -75,24 +95,38 @@ export function useDebouncedAutoSave<T>({
       return;
     }
 
+    if (timeoutRef.current !== null) {
+      window.clearTimeout(timeoutRef.current);
+    }
+
     setIsSaving(true);
 
     const saveContext = contextRef.current;
+    const seq = ++saveSeqRef.current;
     const timeoutId = window.setTimeout(async () => {
+      timeoutRef.current = null;
       try {
         await onSaveRef.current(value);
-        if (contextRef.current === saveContext) {
+        if (contextRef.current === saveContext && saveSeqRef.current === seq) {
           committedValueRef.current = value;
           setLastSaved(new Date());
         }
       } catch (error) {
         if (onErrorRef.current) onErrorRef.current(error);
       } finally {
-        setIsSaving(false);
+        if (saveSeqRef.current === seq) {
+          setIsSaving(false);
+        }
       }
     }, delay);
+    timeoutRef.current = timeoutId;
 
-    return () => window.clearTimeout(timeoutId);
+    return () => {
+      if (timeoutRef.current === timeoutId) {
+        window.clearTimeout(timeoutId);
+        timeoutRef.current = null;
+      }
+    };
   }, [value, enabled, delay, contextKey]);
 
   // Flush pending changes before page unload
